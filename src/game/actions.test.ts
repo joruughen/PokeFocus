@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createRng, defaultContext, MINUTE_MS, trainerExpForLevel, trainerLevelRewards, weeklyPoints } from '../engine'
+import { createRng, damageTokens, defaultContext, MINUTE_MS, trainerExpForLevel, trainerLevelRewards, weeklyPoints } from '../engine'
 import { makeMon } from '../engine/test-helpers'
 import { applyAction, type ActionEnv } from './actions'
 import { EMPTY_DOC, type GameAction, type GameDoc } from './protocol'
@@ -220,6 +220,17 @@ describe('break', () => {
     if (!full.ok) return
     expect(applyAction(full.doc, { type: 'startBreak', minutes: 5 }, env(T0 + 23 * MINUTE_MS))).toEqual({ ok: false, error: 'already_claimed' })
   })
+
+  it('the page can mark its end as announced; starting a session collects a finished break and keeps the rhythm', () => {
+    let doc = must(newPlayer(), { type: 'start', minutes: 25 }, env(T0))
+    doc = must(doc, { type: 'claim' }, env(T0 + 26 * MINUTE_MS))
+    doc = must(doc, { type: 'startBreak', minutes: 5 }, env(T0 + 27 * MINUTE_MS))
+    doc = must(doc, { type: 'markNotified' }, env(T0 + 32 * MINUTE_MS))
+    expect(doc.breakTimer?.notified).toBe(true)
+    doc = must(doc, { type: 'start', minutes: 25 }, env(T0 + 35 * MINUTE_MS))
+    expect(doc.breakTimer).toBeNull()
+    expect(doc.player?.activeSession?.rhythm).toEqual({ steps: 1, restedMinutes: 5 })
+  })
 })
 
 describe('dev gating', () => {
@@ -353,21 +364,23 @@ describe('damage split', () => {
     expect(enc.damageMode).toBe('manual')
     expect(enc.waves[0]!.wilds.every((w) => w.hpFraction === 1)).toBe(true)
     const energy = doc.player!.pokemon.p1!.energy.current
-    doc = must(doc, { type: 'assignDamage', waveIndex: 0, uid: 'p1', wildIndex: 0 }, env(t))
+    const attackType = damageTokens(enc.waves[0]!).find((tk) => tk.uid === 'p1')!.type
+    const key = `p1:${attackType}`
+    doc = must(doc, { type: 'assignDamage', waveIndex: 0, uid: 'p1', attackType, wildIndex: 0 }, env(t))
     const w = doc.player!.encounter!.waves[0]!
-    expect(w.assignments).toEqual({ p1: 0 })
+    expect(w.assignments).toEqual({ [key]: 0 })
     expect(w.wilds[0]!.hpFraction).toBeLessThan(1)
-    expect(w.attacks?.p1?.wildIndex).toBe(0)
-    const c = w.attacks!.p1!.counter
+    expect(w.attacks?.[key]?.wildIndex).toBe(0)
+    const c = w.attacks![key]!.counter
     if (c) expect(doc.player!.pokemon.p1!.energy.current).toBeCloseTo(energy - c.damage + c.healed)
     // No reassigning, no Auto over an attack already made.
     expect(applyAction(doc, { type: 'assignDamage', waveIndex: 0, uid: 'p1', wildIndex: 1 }, env(t))).toEqual({ ok: false, error: 'already_attacked' })
     doc = must(doc, { type: 'autoAssignDamage', waveIndex: 0 }, env(t))
-    expect(doc.player!.encounter!.waves[0]!.assignments).toEqual({ p1: 0 })
+    expect(doc.player!.encounter!.waves[0]!.assignments).toEqual({ [key]: 0 })
     doc = must(doc, { type: 'throwBall', ref: { waveIndex: 0, wildIndex: 0 }, ball: 'poke-ball' }, env(t))
     // A ball never makes anyone attack nor locks a manual wave: the one who already attacked cannot attack again.
     expect(doc.player!.encounter!.waves[0]!.damageLocked).toBeFalsy()
-    expect(doc.player!.encounter!.waves[0]!.assignments).toEqual({ p1: 0 })
+    expect(doc.player!.encounter!.waves[0]!.assignments).toEqual({ [key]: 0 })
     expect(applyAction(doc, { type: 'assignDamage', waveIndex: 0, uid: 'p1', wildIndex: 0 }, env(t))).toEqual({ ok: false, error: 'already_attacked' })
   })
 

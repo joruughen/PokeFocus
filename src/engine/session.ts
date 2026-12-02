@@ -60,7 +60,8 @@ import { asCopyOf, bodyTypes, copyTarget } from './transform'
 import { toManualWave } from './damage'
 import { rollEventDrops } from './spawn'
 import { studyCandyDue, studyCandyGrants } from './studyCandy'
-import { blockIndexAt, damageFromHits, fullBlocks, hpFractionAfter, rollWaveSize, rollWild, waveCount } from './waves'
+import { restedMinutes, rhythmBonus, rhythmStepsAt } from './rhythm'
+import { blockIndexAt, damageFromHits, expandSpreadHits, fullBlocks, hpFractionAfter, rollWaveSize, rollWild, waveCount } from './waves'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -179,7 +180,8 @@ export function conditionEnvAt(
     pausedSeconds: 0,
     friendOverlap: null,
     sessionsEarlierToday: today?.sessions ?? 0,
-    minutesSincePreviousEnd: state.lastSessionEndedAt === null ? null : (now - state.lastSessionEndedAt) / MINUTE_MS,
+    // A completed break does not count against "back-to-back" (Electric).
+    minutesSincePreviousEnd: state.lastSessionEndedAt === null ? null : (now - state.lastSessionEndedAt) / MINUTE_MS - restedMinutes(state),
     streakDays: streak.current,
     missedDaysBeforeToday: streak.missedDaysBeforeToday,
     yesterdayFirstStartMinute: state.days[addDays(local.dayKey, -1)]?.firstStartMinute ?? null,
@@ -255,6 +257,7 @@ export function startSession(
     note: input.note ?? null,
     subjectTag: input.subjectTag ?? null,
     startHeals,
+    rhythm: { steps: rhythmStepsAt(state, input.startedAt, ctx), restedMinutes: restedMinutes(state) },
   }
   s = { ...s, pokemon, pendingWishes: [], activeSession: session, counters: { ...s.counters, session: s.counters.session + 1 } }
   return ok({ state: s, session })
@@ -340,6 +343,8 @@ export interface ActivableLog {
   limitPerSession: number | null
   /** The session or weekly limit stopped further rolls. */
   limitReached: boolean
+  /** A spread damage move (GDD §7.1): an activation is a hit on every wild of its wave. Absent = a regular activable. */
+  spread?: boolean
 }
 
 /** A passive effect (ability or passive technique) that did something this session. */
@@ -472,6 +477,8 @@ export interface SessionResult {
   lateClaim: boolean
   /** Daily diminishing-returns factor (0–1). */
   rewardFactor: number
+  /** Pomodoro rhythm bonus applied to EXP and points (chained cycles and fraction); absent = none. */
+  rhythm?: { steps: number; bonus: number }
   /** Session Focus: base value (1.0) × late-claim multiplier (0.5). No Grit bonus: drives dust, wave size, legendary and shiny odds. */
   focus: number
   captureValue: number
@@ -573,6 +580,8 @@ interface BlockAction {
   move: TechniqueInfo | null
   units: number
   unitsVsLegendary: number
+  /** A spread move activated on this action (GDD §7.1): the hit reaches every wild of the wave. */
+  spread: boolean
 }
 
 /**
@@ -590,7 +599,7 @@ function assignHits(
   const out = new Map<string, WaveHit>()
   for (const a of actions) {
     const target = weightedPick(rng, weights.map((_, i) => i), (i) => weights[i] ?? 0) ?? 0
-    const key = `${a.sim.uid}|${a.move?.slug ?? ''}|${target}`
+    const key = `${a.sim.uid}|${a.move?.slug ?? ''}|${target}|${a.spread ? 's' : ''}`
     let h = out.get(key)
     if (!h) {
       const type: TypeSlug = a.move ? a.move.type : 'normal'
@@ -608,6 +617,7 @@ function assignHits(
         units: 0,
         unitsVsLegendary: 0,
         effectivenessFloors: floorsOf(a.sim),
+        ...(a.spread ? { spread: true } : {}),
       }
       out.set(key, h)
     }
@@ -655,6 +665,10 @@ export function completeSession(
   const groupDustMult = 1 + cfg.conditions.groupDustBonus * groupShare
   const baseCapture = captureValue(input.focusInputs, cfg)
   const focus = baseCapture * lateMult
+  // Pomodoro rhythm: a bonus to EXP and points for coming back after a full break (only sessions that keep the chain).
+  const keepsRhythm = valid && !cancelled && minutes >= cfg.rhythm.minMinutes
+  const rhythmSteps = keepsRhythm ? (session.rhythm?.steps ?? 0) : 0
+  const rhythmMult = 1 + rhythmBonus(rhythmSteps, ctx)
   const totalSeconds = minutes * 60
   // A cancelled session only gets the waves of its full 25-min blocks (a completed one always gets at least 1).
   const nWaves = cancelled ? fullBlocks(minutes, cfg) : waveCount(minutes, cfg)
@@ -687,7 +701,8 @@ export function completeSession(
     pausedSeconds: input.pausedSeconds,
     friendOverlap: input.friendOverlap ?? null,
     sessionsEarlierToday: today?.sessions ?? 0,
-    minutesSincePreviousEnd: state.lastSessionEndedAt === null ? null : (session.startedAt - state.lastSessionEndedAt) / MINUTE_MS,
+    minutesSincePreviousEnd:
+      state.lastSessionEndedAt === null ? null : (session.startedAt - state.lastSessionEndedAt) / MINUTE_MS - (session.rhythm?.restedMinutes ?? 0),
     streakDays: streak.current,
     missedDaysBeforeToday: streak.missedDaysBeforeToday,
     yesterdayFirstStartMinute: state.days[addDays(dayKey, -1)]?.firstStartMinute ?? null,
@@ -768,9 +783,10 @@ export function completeSession(
       rested: false,
       endHealPct: 0,
       logMoves: new Map(),
+      // Activables, and spread damage moves (also activable, GDD §7.1), in loadout order.
       logAct: new Map(
         techs
-          .filter((t) => t.kind === 'activable' && t.def)
+          .filter((t) => (t.kind === 'activable' && t.def) || t.spread)
           .map((t) => [t.slug, { attempts: 0, activations: 0, sum: 0, min: Infinity, max: 0, limitReached: false }]),
       ),
       logPassive,
@@ -800,9 +816,10 @@ export function completeSession(
       .filter((e) => evaluateWhen(e.effect.when, wcOf(s), cfg))
       .map((e) => ({ from: e.effect.from, to: e.effect.to }))
 
-  const addCharge = (kind: Charge['kind'], sourceUid: string, source: string, status?: WildStatus) => {
+  /** A charge belongs to the wave of the 25-min block in which it triggered (`Charge.block`), like the damage tokens. */
+  const addCharge = (kind: Charge['kind'], sourceUid: string, source: string, t: number, status?: WildStatus) => {
     chargeN++
-    charges.push({ id: `c${chargeN}`, kind, sourceUid, source, ...(status ? { status } : {}) })
+    charges.push({ id: `c${chargeN}`, kind, sourceUid, source, ...(status ? { status } : {}), ...(nWaves > 0 ? { block: blockIndexAt(t, nWaves, cfg) } : {}) })
   }
   const logPassiveHit = (s: Sim, se: SourcedEffect) => {
     const i = s.passives.indexOf(se)
@@ -853,10 +870,10 @@ export function completeSession(
       }
       case 'wildStatus':
       case 'statusOnAction':
-        addCharge('status', s.uid, source, e.status)
+        addCharge('status', s.uid, source, t, e.status)
         break
       case 'rerollWild':
-        addCharge('reroll', s.uid, source)
+        addCharge('reroll', s.uid, source, t)
         break
       case 'extraWild':
         extraWild += e.count
@@ -940,10 +957,27 @@ export function completeSession(
       let type: TypeSlug = 'normal'
       let amount: number
       let move: TechniqueInfo | null = null
+      let spread = false
       if (s.damageMoves.length > 0) {
         move = pick(rng, s.damageMoves)
         type = move.type
         amount = catchEnergyPerAction(s.stats.attack, move.power, cfg)
+        // Spread move (GDD §7.1): also activable. Its own flat roll on each action that uses it.
+        if (move.spread) {
+          const p = cfg.actions.spreadChance
+          const al = s.logAct.get(move.slug)
+          if (al) {
+            al.attempts++
+            al.sum += p
+            al.min = Math.min(al.min, p)
+            al.max = Math.max(al.max, p)
+          }
+          spread = chance(rng, p)
+          if (spread) {
+            if (al) al.activations++
+            s.techCounts.set(move.slug, (s.techCounts.get(move.slug) ?? 0) + 1)
+          }
+        }
       } else {
         amount = noDamageMoveEnergy(s.stats.attack, cfg)
       }
@@ -965,7 +999,7 @@ export function completeSession(
         const refSpeed = cfg.capture.damageReferenceSpeed
         const paceFactor = refSpeed === null || refSpeed === undefined ? 1 : interval(s) / actionIntervalSeconds(refSpeed, cfg)
         const unit = (move ? 1 : cfg.actions.noDamageMoveEnergyFactor) * paceFactor
-        ;(blockActions[bi] as BlockAction[]).push({ sim: s, move, units: unit * capMultNormal, unitsVsLegendary: unit * capMultLeg })
+        ;(blockActions[bi] as BlockAction[]).push({ sim: s, move, units: unit * capMultNormal, unitsVsLegendary: unit * capMultLeg, spread })
       }
       // Energy cost
       const cost = energyCostPerAction(s.p.level, cfg) * mult(s, 'energyCost', wc)
@@ -1011,7 +1045,7 @@ export function completeSession(
         if (n >= e.limit || !chance(rng, e.chance)) return
         ;(s as Sim).statusCounts.set(i, n + 1)
         ;(s as Sim).logPassive.set(i, n + 1)
-        addCharge('status', (s as Sim).uid, se.source, e.status)
+        addCharge('status', (s as Sim).uid, se.source, t, e.status)
       })
       // Heal over time
       if (s.hot > 0) healSim(s, s.max * s.hot)
@@ -1069,7 +1103,7 @@ export function completeSession(
       slot: s.slot,
       asleep: s.asleep,
       actions: s.actions,
-      points: Math.round(s.pointsRaw * rewardFactor),
+      points: Math.round(s.pointsRaw * rhythmMult * rewardFactor),
       catchEnergy: s.catchEnergy,
       energyStart: s.energyStart,
       energyEnd: s.energy,
@@ -1081,7 +1115,7 @@ export function completeSession(
       conditionMult: cm.mult,
       conditionType: cm.type,
       focusEffective: s.focusEff,
-      exp: rewarded ? Math.round(cfg.rewards.expPerMinute * minutes * s.focusEff * expMult * rewardFactor) : 0,
+      exp: rewarded ? Math.round(cfg.rewards.expPerMinute * minutes * s.focusEff * expMult * rhythmMult * rewardFactor) : 0,
       bondMinutes: rewarded ? minutes * bondMult : 0,
       // The own techniques: a copy never trains the copied ones (their Mastery is the teammate's).
       masteryMinutes: rewarded && !s.asleep ? Object.fromEntries((state.pokemon[s.uid] ?? s.p).equippedMoves.map((m) => [m, minutes])) : {},
@@ -1097,6 +1131,7 @@ export function completeSession(
         chanceAvg: a.attempts > 0 ? a.sum / a.attempts : 0,
         limitPerSession: getTechnique(move, ctx)?.def?.limitPerSession ?? null,
         limitReached: a.limitReached,
+        ...(getTechnique(move, ctx)?.spread ? { spread: true } : {}),
       })),
       passives: passiveLogs(s),
       conditionLog: [...s.logCond.values()],
@@ -1179,8 +1214,10 @@ export function completeSession(
       // Damage (GDD §11.3): each action of the block hits one wild of this wave.
       const weights = cfg.capture.hitTargeting === 'maxHp' ? wilds.map((w) => w.maxHp) : wilds.map(() => 1)
       const hits = assignHits(blockActions[i] as BlockAction[], weights, rng, effFloorsOf)
+      // Spread hits reach every wild of the wave (automatic split; manual waves recompute from their tokens).
+      const reach = expandSpreadHits(hits, wilds.length, cfg)
       wilds = wilds.map((w, slot) => {
-        const damage = damageFromHits(hits, slot, w, w.isLegendary, ctx)
+        const damage = damageFromHits(reach, slot, w, w.isLegendary, ctx)
         return { ...w, damage, hpFraction: hpFractionAfter(damage, w.maxHp, cfg) }
       })
       waves.push({
@@ -1222,6 +1259,7 @@ export function completeSession(
     ...(cancelled ? { cancelled: true } : {}),
     lateClaim,
     rewardFactor,
+    ...(rhythmSteps > 0 && rhythmMult > 1 ? { rhythm: { steps: rhythmSteps, bonus: rhythmMult - 1 } } : {}),
     focus,
     captureValue: baseCapture,
     conditions: activeConditionTypes(env, cfg),
@@ -1341,8 +1379,8 @@ export function applySessionResult(
   const localStart = toLocal(result.startedAt, s.profile.timezone)
   const days: PlayerState['days'] = {}
   for (const [k, v] of Object.entries(s.days)) if (daysBetween(k, result.dayKey) <= 14) days[k] = v
-  // Partner candies (GDD §12.2): the lines of the session team, once per qualifying session up to `perDay` a day.
-  const candyGrants = studyCandyDue(s, result, ctx) ? studyCandyGrants(s, state.activeSession.teamUids, ctx) : []
+  // Partner candies (GDD §12.2): the lines of the session team, each up to its daily cap.
+  const candyGrants = studyCandyDue(result, ctx) ? studyCandyGrants(s, state.activeSession.teamUids, ctx, result.dayKey) : []
   let candies = s.candies
   if (candyGrants.length > 0) {
     const chains = { ...s.candies.chains }
@@ -1350,12 +1388,13 @@ export function applySessionResult(
     candies = { ...s.candies, chains }
     events.push({ type: 'studyCandy', grants: candyGrants })
   }
-  const candySessions = (day?.candySessions ?? 0) + (candyGrants.length > 0 ? 1 : 0)
+  const candyByLine = { ...day?.candyByLine }
+  for (const g of candyGrants) candyByLine[g.chainId] = g.today
   days[result.dayKey] = {
     minutes: (day?.minutes ?? 0) + result.minutes,
     sessions: (day?.sessions ?? 0) + (result.valid ? 1 : 0),
     firstStartMinute: day ? day.firstStartMinute : localStart.minuteOfDay,
-    ...(candySessions > 0 ? { candySessions } : {}),
+    ...(Object.keys(candyByLine).length > 0 ? { candyByLine } : {}),
   }
 
   // Trainer
@@ -1419,6 +1458,12 @@ export function applySessionResult(
     pendingWishes: [...s.pendingWishes, ...result.wishes],
     roaming: result.roamingAfter,
     lastSessionEndedAt: result.endedAt,
+    rhythm: {
+      cycle: result.valid && !result.cancelled && result.minutes >= cfg.rhythm.minMinutes ? (state.activeSession.rhythm?.steps ?? 0) + 1 : 0,
+      sessionEndedAt: result.endedAt,
+      minutes: result.minutes,
+      rest: null,
+    },
     activeSession: null,
     counters: { ...s.counters, charge: maxCharge },
     encounter:

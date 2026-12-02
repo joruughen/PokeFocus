@@ -21,6 +21,11 @@ export interface TechniqueInfo {
   damageClass: DamageClass
   /** Effect definition (passive/activable only). */
   def: TechniqueDef | null
+  /**
+   * Spread move (GDD §7.1): a damage technique whose move hits every foe in the games (`Move.target`). It stays a
+   * damage technique and is also activable: each action that uses it may become a spread hit (`actions.spreadChance`).
+   */
+  spread: boolean
 }
 
 /** Technique info for a move slug, or null if the move doesn't exist in PokeFocus. */
@@ -28,11 +33,16 @@ export function getTechnique(slug: string, ctx: EngineContext = defaultContext()
   const move = ctx.movesBySlug.get(slug)
   if (!move) return null
   const def = ctx.techniques[slug]
-  if (def) return { slug, kind: def.category, type: move.type, power: 0, damageClass: move.damageClass, def }
+  if (def) return { slug, kind: def.category, type: move.type, power: 0, damageClass: move.damageClass, def, spread: false }
   if (move.damageClass !== 'status' && move.power !== null && move.power > 0) {
-    return { slug, kind: 'damage', type: move.type, power: move.power, damageClass: move.damageClass, def: null }
+    return { slug, kind: 'damage', type: move.type, power: move.power, damageClass: move.damageClass, def: null, spread: move.target !== undefined }
   }
   return null
+}
+
+/** A damage technique that hits every wild of its wave when it activates (GDD §7.1). */
+export function isSpreadMove(slug: string, ctx: EngineContext = defaultContext()): boolean {
+  return getTechnique(slug, ctx)?.spread ?? false
 }
 
 export function isUsableMove(slug: string, ctx: EngineContext = defaultContext()): boolean {

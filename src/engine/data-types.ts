@@ -181,8 +181,28 @@ export interface Move {
   accuracy: number | null
   /** English effect summary (`es` may be added through overrides). */
   shortEffect: { en: string; es?: string }
+  /**
+   * Status the move inflicts in the main series (PokeAPI `meta.ailment`), only for the statuses PokeFocus models;
+   * `toxic` = badly poisoned. `chance` is the secondary-effect chance (0..1) of a damage move, 0 when the status
+   * is the move's main effect (status moves). Absent = none (or data imported before the field existed).
+   */
+  ailment?: MoveAilment
+  /**
+   * Who the move hits in a double battle (PokeAPI `target`), only when it hits more than one foe: `all-opponents`
+   * (Heat Wave, Rock Slide…) or `all-other-pokemon` (Earthquake, Surf…). A damage move with it is a **spread** move
+   * (GDD §7.1). Absent = a single target (or data imported before the field existed).
+   */
+  target?: MoveSpreadTarget
   /** Move description per language; a language is omitted when PokeAPI has none. */
   flavorText: PartialLocalizedText
+}
+
+/** PokeAPI move targets that hit every foe (the ones PokeFocus keeps, see `Move.target`). */
+export type MoveSpreadTarget = 'all-opponents' | 'all-other-pokemon'
+
+export interface MoveAilment {
+  status: 'sleep' | 'paralysis' | 'poison' | 'toxic'
+  chance: number
 }
 
 // ---------------------------------------------------------------------------

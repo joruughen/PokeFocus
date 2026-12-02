@@ -24,5 +24,24 @@ describe('CategoryChip', () => {
         expect(i18n.t(`technique.kindHelp.${kind}`)).not.toMatch(/^technique\./)
       }
     })
+
+    it(`a spread damage move reads «Damage + Activable» (${lng})`, async () => {
+      await i18n.changeLanguage(lng)
+      const html = renderToStaticMarkup(
+        <TooltipProvider>
+          <CategoryChip kind="damage" spread />
+        </TooltipProvider>,
+      )
+      expect(html).toContain(NAMES[lng].damage)
+      expect(html).toContain(`+ ${NAMES[lng].activable}`)
+      expect(html).toContain(`aria-label="${lng === 'es' ? 'Daño + Activable' : 'Damage + Activable'}"`)
+      // A damage outlook with `spread` says it too; a plain damage chip does not.
+      const plain = renderToStaticMarkup(
+        <TooltipProvider>
+          <CategoryChip kind="damage" />
+        </TooltipProvider>,
+      )
+      expect(plain).not.toContain(NAMES[lng].activable)
+    })
   }
 })

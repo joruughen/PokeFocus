@@ -48,6 +48,11 @@ export interface DamageOutlook {
   /** Capture Energy this move adds in one 25-minute block (before effects). */
   energyPerWave: number
   pace: ActionPace
+  /**
+   * Spread move (GDD §7.1): chance per action that uses it of a hit on every wild of the wave (`actions.spreadChance`),
+   * the damage on each (`capture.spreadMult`, with 2+ wilds) and the expected spread hits per wave. null = single target.
+   */
+  spread: { chance: number; mult: number; perWave: number } | null
 }
 
 export interface ActivableOutlook {
@@ -192,6 +197,7 @@ export function techniqueOutlook(p: OwnedPokemon, slug: string, ctx: EngineConte
       share,
       energyPerWave: energyPerAction * pace.actionsPerWave * share,
       pace,
+      spread: t.spread ? { chance: cfg.actions.spreadChance, mult: cfg.capture.spreadMult, perWave: pace.actionsPerWave * share * cfg.actions.spreadChance } : null,
     }
   }
   if (t.kind === 'passive') return passiveOutlook(t.def?.effects ?? [], pace)
@@ -228,7 +234,7 @@ export function techniqueOutlook(p: OwnedPokemon, slug: string, ctx: EngineConte
 // How the session points add up
 // ---------------------------------------------------------------------------
 
-export type PointsStepKind = 'base' | 'condition' | 'bond' | 'focus' | 'late' | 'grit' | 'focusAdj' | 'mods' | 'burst' | 'lastAction' | 'daily'
+export type PointsStepKind = 'base' | 'condition' | 'bond' | 'focus' | 'late' | 'grit' | 'focusAdj' | 'mods' | 'burst' | 'lastAction' | 'rhythm' | 'daily'
 
 export interface PointsStep {
   kind: PointsStepKind
@@ -257,11 +263,11 @@ export function sumPointsStages(list: readonly (PointsStages | undefined)[]): Po
 
 /**
  * The step list of a points total: base, then each multiplier in the order
- * the engine applies it, then the daily reduction. Steps that changed nothing
+ * the engine applies it, then the pomodoro rhythm bonus and the daily reduction. Steps that changed nothing
  * (multiplier exactly 1) are left out. Deltas come from rounded running
  * totals, so they add up to `finalPoints` exactly.
  */
-export function pointsBreakdown(stages: PointsStages, rewardFactor: number, finalPoints: number): PointsStep[] {
+export function pointsBreakdown(stages: PointsStages, rewardFactor: number, finalPoints: number, rhythmMult = 1): PointsStep[] {
   const order: [PointsStepKind, number][] = [
     ['condition', stages.afterCondition],
     ['bond', stages.afterBond],
@@ -282,6 +288,11 @@ export function pointsBreakdown(stages: PointsStages, rewardFactor: number, fina
     if (Math.abs(factor - 1) < 1e-12) continue
     const total = Math.round(after)
     steps.push({ kind, delta: total - prevTotal, total, factor })
+    prevTotal = total
+  }
+  if (Math.abs(rhythmMult - 1) > 1e-12) {
+    const total = Math.round(stages.raw * rhythmMult)
+    steps.push({ kind: 'rhythm', delta: total - prevTotal, total, factor: rhythmMult })
     prevTotal = total
   }
   if (Math.abs(rewardFactor - 1) > 1e-12 || finalPoints !== prevTotal) {

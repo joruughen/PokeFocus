@@ -6,9 +6,10 @@ import { useNames } from '../../lib/names'
 
 /**
  * Partner candies of the session (GDD §12.2): one chip per evolution line of the team, the leader's first and
- * highlighted. `done` = the day's partner candies were already paid by an earlier session (a one-line reminder).
+ * highlighted, each with how far it is from the daily cap. `done` = every line was already at the cap (a one-line
+ * reminder).
  */
-export function PartnerCandies({ grants, done, minMinutes, perDay }: { grants: readonly StudyCandyGrant[]; done: boolean; minMinutes: number; perDay: number }) {
+export function PartnerCandies({ grants, done, minMinutes, dailyCap, leaderAmount, amount }: { grants: readonly StudyCandyGrant[]; done: boolean; minMinutes: number; dailyCap: number; leaderAmount: number; amount: number }) {
   const { t } = useTranslation()
   const names = useNames()
   if (grants.length === 0 && !done) return null
@@ -16,7 +17,7 @@ export function PartnerCandies({ grants, done, minMinutes, perDay }: { grants: r
     return (
       <p className="mt-4 flex items-center gap-2 bg-dusk-900 p-3 text-sm text-mist-300 inset-shadow-well">
         <PixelIcon name="candy" size={16} className="shrink-0 text-exp-400" />
-        {t('results.partnerCandiesDone', { min: minMinutes })}
+        {t('results.partnerCandiesDone', { cap: dailyCap })}
       </p>
     )
   }
@@ -39,10 +40,13 @@ export function PartnerCandies({ grants, done, minMinutes, perDay }: { grants: r
             <Sprite kind="icon" slug={g.speciesSlug} scale={1} alt="" />
             <span>{names.species(g.speciesSlug)}</span>
             <span className="font-num text-lg leading-none tabular">+{g.amount}</span>
+            <span className="font-num text-base leading-none text-mist-400 tabular" aria-label={t('results.partnerCandiesToday', { have: g.today, cap: dailyCap })}>
+              {g.today}/{dailyCap}
+            </span>
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-xs text-mist-300">{t('results.partnerCandiesNote', { min: minMinutes, count: perDay })}</p>
+      <p className="mt-2 text-xs text-mist-300">{t('results.partnerCandiesNote', { min: minMinutes, cap: dailyCap, leader: leaderAmount, other: amount })}</p>
     </div>
   )
 }

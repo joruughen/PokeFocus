@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { MINUTE_MS } from '../../../engine'
+import { BREAK_TIER_MINUTES, breakCounts, breakHealPct, breakStartDeadline, breakTier, earnedBreakTier, MINUTE_MS, rhythmBonus } from '../../../engine'
 import { Button, Panel, ProgressBar, Segmented, Sprite, Stage, StageTeam, toast } from '../../components'
 import { hintAnchor, useHintScreen } from '../../hints'
 import { cx } from '../../lib/cx'
@@ -13,6 +13,7 @@ import { useGame } from '../../store/game'
 import { useBusy, usePlayer, useScene, useTeamViews } from '../../store/selectors'
 import { useState } from 'react'
 import { MuteMusicButton } from './MuteMusicButton'
+import { RhythmBanner } from './RhythmBanner'
 import { SoundUnlockChip } from './SoundUnlockChip'
 import { useContent } from '../../store/content'
 import { useMyTrainer } from '../../lib/useMyTrainer'
@@ -44,12 +45,19 @@ export function BreakOffer() {
   const startBreak = useGame((s) => s.startBreak)
   const skipBreak = useGame((s) => s.skipBreak)
   const busy = useBusy()
-  const last = player.history[player.history.length - 1]
-  const suggested = last && last.minutes >= 75 ? '15' : last && last.minutes >= 50 ? '10' : '5'
-  const [choice, setChoice] = useState<string>(suggested)
+  const now = useNow()
+  // The longest break the last session earned: suggested, and the most it heals.
+  const earned = earnedBreakTier(player)
+  const [choice, setChoice] = useState<string>(String(BREAK_TIER_MINUTES[earned]))
+  const minutes = Number(choice)
+  const every = cfg.rhythm.longBreakEvery
+  const cycle = player.rhythm?.cycle ?? 0
+  const longBreak = every > 0 && cycle > 0 && cycle % every === 0
+  const startBy = breakStartDeadline(player)
   return (
     <Panel title={t('break.offerTitle')} help="home.break" {...hintAnchor('home.break')} className="outline-2 -outline-offset-2 outline-exp-400/60">
-      <p className="text-sm text-mist-300">{t('break.offerBody', { pct: fmtPct(cfg.energy.breakRecoverPct, i18n.language) })}</p>
+      {longBreak && <p className="mb-2 font-display text-base text-volt-400">{t('break.long', { n: cycle })}</p>}
+      <p className="text-sm text-mist-300">{t('break.offerBody', { min: minutes, pct: fmtPct(breakHealPct(player, minutes), i18n.language) })}</p>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Segmented
           label={t('break.length')}
@@ -59,6 +67,12 @@ export function BreakOffer() {
         />
         <span className="text-sm text-mist-400">{t('common.min')}</span>
       </div>
+      {breakTier(minutes) > earned && (
+        <p className="mt-2 text-sm text-amber-400">{t('break.capped', { min: BREAK_TIER_MINUTES[earned], pct: fmtPct(breakHealPct(player, minutes), i18n.language) })}</p>
+      )}
+      {startBy !== null && now <= startBy && (
+        <RhythmBanner className="mt-4" title={t('rhythm.title', { n: cycle })} body={t('rhythm.startBreak', { pct: fmtPct(rhythmBonus(cycle), i18n.language) })} left={startBy - now} />
+      )}
       <div className="mt-4 flex flex-wrap gap-3">
         <Button icon="coffee" disabled={busy} onClick={() => void report(startBreak(Number(choice)))}>
           {t('break.start')}
@@ -88,7 +102,12 @@ export function Break() {
   const left = b.endsAt - now
   const done = left <= 0
   const total = b.minutes * MINUTE_MS
-  const pct = cfg.energy.breakRecoverPct
+  const pct = breakHealPct(player, b.minutes)
+  // Rhythm: this break counts when it was started soon enough; once it ends, the window to start again runs.
+  const cycle = player.rhythm?.cycle ?? 0
+  const counts = breakCounts(player, b)
+  const returnBy = b.endsAt + cfg.rhythm.returnMinutes * MINUTE_MS
+  const bonus = fmtPct(rhythmBonus(cycle), i18n.language)
 
   const finish = async () => {
     if (busy) return
@@ -127,6 +146,15 @@ export function Break() {
         <p className="mt-3 max-w-[52ch] text-mist-300">{done ? t('break.doneBody') : t('break.body')}</p>
         <SoundUnlockChip focusAfterId="break-title" className="mt-4" />
         <ProgressBar className="mt-8 w-full" size="lg" variant="volt" value={Math.min(total, total - left)} max={total} label={t('break.progress')} />
+
+        {counts && (
+          <RhythmBanner
+            className="mt-6 max-w-xl"
+            title={t('rhythm.title', { n: cycle })}
+            body={!done ? t('rhythm.duringBreak', { min: cfg.rhythm.returnMinutes, pct: bonus }) : now <= returnBy ? t('rhythm.comeBack', { pct: bonus }) : t('rhythm.missed')}
+            left={done && now <= returnBy ? returnBy - now : undefined}
+          />
+        )}
 
         <ul className="mt-8 grid w-full grid-cols-1 gap-3 text-left sm:grid-cols-2 lg:grid-cols-3">
           {views.map((v) => {

@@ -130,7 +130,7 @@ Import from `src/ui/components`. Every component takes `className`.
 | `Button` | `variant: primary\|secondary\|danger\|ghost`, `size: sm\|md\|lg`, `icon?: IconName`, `trailing?`, `beacon?` | Pixel frame, 3px press. Forwards ref, so it works as Base UI `render` |
 | `IconButton` | `icon`, `label` (required), `size`, `variant` | Icon only, with `aria-label` |
 | `Panel` | `variant: plate\|frame\|well`, `title?`, `help?: hintId`, `actions?`, `as?`, `padded?` | `help` puts a `HelpDot` next to the title |
-| `Dialog` / `DialogClose` | `open`, `onOpenChange`, `trigger?`, `title`, `description?`, `footer?`, `size` | Modal (focus trap, Escape). Wrap footer buttons in `<DialogClose render={<Button/>}/>` |
+| `Dialog` / `DialogClose` | `open`, `onOpenChange`, `trigger?`, `title`, `description?`, `footer?`, `size: sm\|md\|lg\|xl` | Modal (focus trap, Escape, click on the backdrop). `xl` (72rem) is for grids: the techniques popup lays its cards out with container queries (`@container`, `@xl:`, `@5xl:`) so columns follow the dialog's width. Wrap footer buttons in `<DialogClose render={<Button/>}/>` |
 | `Tooltip` | `content`, `side`, `variant: plain\|help` | `plain`: Base UI Tooltip, hover/focus only. `help`: Popover with `openOnHover`, which also opens on click/tap. Use `help` for anything people need |
 | `InfoTip` | `content`, `label?` | A small "?" trigger with a help tooltip |
 | `HelpDot` | `hint` | "?" button that re-opens a registered hint on demand |

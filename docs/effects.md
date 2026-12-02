@@ -19,6 +19,8 @@ Las técnicas (`data/overrides/custom-techniques.json`) y las habilidades (`data
 
 - **Pasivo** (técnica pasiva o habilidad): el efecto se aplica siempre que se cumpla su `when`.
 - **Activable**: en cada acción del Pokémon se tira `baseChance × Mult_Técnica × Mult_Dominio × techChance` (máx. `actions.maxActivationChance`). Si sale, se aplican sus efectos ahora. Cada técnica respeta su `limitPerSession`.
+- **Daño + Activable (técnicas a todos, GDD §7.1):** no se definen aquí ni usan primitivas. Toda técnica de daño cuyo movimiento golpea a varios rivales en los juegos (`Move.target` de PokeAPI: `all-opponents` / `all-other-pokemon`; Terremoto, Surf, Onda Ígnea, Avalancha, Ácido…) tira en cada acción que la usa `actions.spreadChance` (8 %, plana: sin Mult_Técnica, Dominio ni `techChance`, y sin límite por sesión). Si sale, ese golpe llega a todos los salvajes de su oleada con `capture.spreadMult` (×0.75; ×1 con un solo salvaje) cuando su ficha de daño ataca; solo contraataca el salvaje al que se manda la ficha. Cuenta como activación en el resumen. Si una técnica a todos se definiera en `custom-techniques.json`, dejaría de ser de daño (manda la definición).
+- **Veneno de las técnicas de daño de tipo Veneno** (tampoco es una primitiva): una tirada por ficha de daño y salvaje alcanzado al atacar, con la probabilidad del movimiento (`ailment.chance`) o `capture.poisonChancePerAttack` (10 %).
 - `scope: "team"` en un efecto pasivo (`statMod` y `counterMiss`): afecta a todo el equipo, pero **no se acumula** entre miembros: si dos miembros dan el mismo efecto de equipo sobre el mismo `stat` (o `counterMiss`), se aplica el más fuerte.
 
 ## Condiciones (`when`)
@@ -45,7 +47,7 @@ Todas las claves presentes deben cumplirse (AND). Sin `when`, el efecto siempre 
 | `heal` | `pct`, `target` (`self`, `team`, `lowestAlly`), `timing?` (`now` por defecto, `sessionEnd`, `nextSessionStart`), `when?` | Recupera `pct` de la Energía máxima |
 | `healOverTime` | `pctPerAction` | Desde que se activa, recupera ese % tras cada acción del Pokémon el resto de la sesión |
 | `restFullHeal` | — | Recupera el 100% y marca `asleepNextSession` (no actúa la próxima sesión) |
-| `wildStatus` | `status` (`sleep`, `paralysis`) | Da al jugador una "carga" de estado que aplica a un salvaje de su elección al ver las oleadas |
+| `wildStatus` | `status` (`sleep`, `paralysis`, `poison`, `toxic`) | Da al jugador una "carga" de estado que aplica a un salvaje de su elección **de la oleada del bloque de 25 min en que saltó** (`Charge.block`; se pierde si esa oleada acaba sin usarla). Respeta las inmunidades (GDD §11.4: Eléctrico no se paraliza, técnica Eléctrica no afecta a Tierra, polvos/esporas no afectan a Planta, Veneno/Acero no se envenenan) y no se aplica a quien ya tiene estado. `toxic` = gravemente envenenado |
 | `statusOnAction` | `status`, `chance`, `limit` | Pasivo: en cada acción, con `chance`, igual que `wildStatus` (hasta `limit` por sesión) |
 | `extraWild` | `count` | +`count` salvajes en una oleada (la primera por defecto) |
 | `rerollWild` | — | Da una "carga" para sustituir un salvaje por otro nuevo |
@@ -66,7 +68,7 @@ Todas las claves presentes deben cumplirse (AND). Sin `when`, el efecto siempre 
 | `counterMinHp1` | — | Un contraataque nunca le deja a 0 de Energía |
 | `counterMiss` | `chance`, `scope?` (`self` por defecto, o `team`), `when?` | `self`: los contraataques contra él fallan con esa probabilidad (Velo Arena, Manto Níveo: `chance` 0.25). `team`: los contraataques contra **cualquier** miembro del equipo fallan con esa probabilidad; ejemplo, Despiste: `{ "kind": "counterMiss", "chance": 0.15, "scope": "team" }`. No se acumula: la probabilidad final es la **mayor** entre el `counterMiss` propio de quien recibe el golpe y el mejor `counterMiss` de equipo (nunca la suma ni el producto). Como los demás efectos de equipo, aporta todo miembro del equipo (también uno agotado, que no puede ser el objetivo) y su `when` se evalúa con su propio contexto; un Pokémon fuera del equipo no aporta. Solo se tira el dado si la probabilidad final es mayor que 0 |
 | `counterReflect` | `wildHpPct` | Al recibir un contraataque, el salvaje pierde ese % de vida (respetando el mínimo del 5%) |
-| `counterStatus` | `status`, `chance` | Al recibir un contraataque, con `chance`, el salvaje queda con ese estado |
+| `counterStatus` | `status`, `chance` | Al recibir un contraataque, con `chance`, el salvaje queda con ese estado (si no tiene ya uno y no es inmune por tipo: un Eléctrico nunca se paraliza) |
 | `counterNoFirst` | — | Equipo: el primer fallo de cada salvaje no provoca contraataque |
 | `nextThrowBonus` | `mult`, `when?` | Tras recibir un contraataque, el siguiente lanzamiento multiplica su probabilidad |
 | `noSleepFromRest` | `when?` | Descanso no le marca `asleepNextSession` |
@@ -74,7 +76,7 @@ Todas las claves presentes deben cumplirse (AND). Sin `when`, el efecto siempre 
 
 ### Quién recibe el contraataque
 
-Las primitivas `counter*`, `nextThrowBonus` y los `statMod` de `counterDamageTaken` con `scope: "self"` se evalúan sobre **el Pokémon que recibe el contraataque**. Ese Pokémon es **el líder** (o el siguiente con Energía) cuando falla una Ball, y **el atacante** cuando el contraataque responde a un ataque (asignar su ficha de daño, GDD §11.4); si el salvaje está dormido o paralizado no responde a los ataques. Así, Velo Arena, Manto Níveo, Espejo Mágico, Cuerpo Maldito, Polvo Escudo, Muro Mágico o Robustez protegen a quien las lleva cuando ataca, y al líder también en las Balls falladas. Las de equipo (Despiste, Compiescolta) protegen a todos; Nerviosismo (sin contraataque en el primer fallo) solo afecta a las Balls. Las que piden `isLeader: true` (Sacapecho, Impasible) solo actúan cuando el líder recibe el golpe.
+Las primitivas `counter*`, `nextThrowBonus` y los `statMod` de `counterDamageTaken` con `scope: "self"` se evalúan sobre **el Pokémon que recibe el contraataque**. Ese Pokémon es **el líder** (o el siguiente con Energía) cuando falla una Ball, y **el atacante** cuando el contraataque responde a un ataque (asignar su ficha de daño, GDD §11.4); si el salvaje está dormido no responde a los ataques, y si está paralizado solo deja de responder con `capture.paralysisSkipCounter` (25 %). Así, Velo Arena, Manto Níveo, Espejo Mágico, Cuerpo Maldito, Polvo Escudo, Muro Mágico o Robustez protegen a quien las lleva cuando ataca, y al líder también en las Balls falladas. Las de equipo (Despiste, Compiescolta) protegen a todos; Nerviosismo (sin contraataque en el primer fallo) solo afecta a las Balls. Las que piden `isLeader: true` (Sacapecho, Impasible) solo actúan cuando el líder recibe el golpe.
 
 ## Técnicas y movimientos no definidos
 

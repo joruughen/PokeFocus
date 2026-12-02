@@ -458,6 +458,7 @@ function sec5(c: Ctx): string {
     n1(x.actions),
     n1(x.sessionCost),
     n1(x.counter),
+    n1(x.tokens),
     n0(x.maxEnergy),
     n1(x.breakSessions),
     `${n1(x.potionSessions)} / ${n1(x.superPotionSessions)}`,
@@ -480,13 +481,13 @@ Sesiones con algún agotado según el orden dentro del día:
 
 ${mdTable(['Perfil', '1.ª', '2.ª', '3.ª', '4.ª o más'], ord)}
 
-**Contraataques** (GDD §11.4, ×${n2(cfg.capture.counter.damageMult ?? 1)} \`capture.counter.damageMult\`; por sesión recompensada). "Ball" = lanzamientos fallidos, siempre al líder. "Ataque" = cada miembro que ataca recibe el contraataque del salvaje atacado; "sin respuesta" = el salvaje estaba dormido o paralizado. "Gasto/25 min" = Energía de las acciones ÷ máxima (media de los miembros despiertos, por bloque de 25 min); "contraataque/25 min" = Σ daño de los contraataques de ataque ÷ máxima, por miembro y oleada; "Sesiones de 25 min hasta agotarse" = 1 ÷ (gasto + contraataque), sin descansos, Caja ni pociones.
+**Contraataques** (GDD §11.4, ×${n2(cfg.capture.counter.damageMult ?? 1)} \`capture.counter.damageMult\`; por sesión recompensada). "Ball" = lanzamientos fallidos, siempre al líder. "Ataque" = cada ficha de daño (una por miembro y tipo de ataque) es un ataque y recibe el contraataque del salvaje atacado; "sin respuesta" = el salvaje estaba dormido o paralizado. "Gasto/25 min" = Energía de las acciones ÷ máxima (media de los miembros despiertos, por bloque de 25 min); "contraataque/25 min" = Σ daño de los contraataques de ataque ÷ máxima, por miembro y oleada; "Sesiones de 25 min hasta agotarse" = 1 ÷ (gasto + contraataque), sin descansos, Caja ni pociones.
 
 ${mdTable(['Perfil', 'Ball/sesión', 'Daño por Ball', 'Ataque/sesión', 'Daño por ataque', 'Sin respuesta', 'Agotan/sesión', 'Gasto/25 min', 'Contraataque/25 min', 'Sesiones de 25 min hasta agotarse'], counterRows)}
 
-**Sesiones hasta agotarse, un Pokémon solo** (objetivo GDD §5.3: 4–6). Sesiones de 25 min seguidas, sin descanso, Caja ni pociones; cada sesión gasta sus acciones (sesión real del motor) y recibe un contraataque de un salvaje de su nivel con eficacia neutra. Todas las especies no legendarias; IVs 15, naturaleza neutra. "Descanso" y "Poción / Superpoción" = cuántas sesiones devuelven.
+**Sesiones hasta agotarse, un Pokémon solo** (objetivo GDD §5.3: 4–6). Sesiones de 25 min seguidas, sin descanso, Caja ni pociones; cada sesión gasta sus acciones (sesión real del motor) y recibe un contraataque por ficha de daño (una por tipo de ataque usado; «Fichas» = media) de un salvaje de su nivel con eficacia neutra. Todas las especies no legendarias; IVs 15, naturaleza neutra. "Descanso" y "Poción / Superpoción" = cuántas sesiones devuelven.
 
-${mdTable(['Nivel', 'Sesiones (p10–p90)', 'Sin contraataque', 'Acciones/sesión', 'Gasto/sesión', 'Contraataque', 'Energía máx.', 'Descanso', 'Poción / Superpoción'], exhRows)}
+${mdTable(['Nivel', 'Sesiones (p10–p90)', 'Sin contraataque', 'Acciones/sesión', 'Gasto/sesión', 'Contraataque', 'Fichas', 'Energía máx.', 'Descanso', 'Poción / Superpoción'], exhRows)}
 `
 }
 

@@ -18,6 +18,7 @@ import { ALL_TYPES, typeConditionMult, type ConditionEnv } from './conditions'
 import type { GameConfig } from './config'
 import { defaultContext, type EngineContext } from './context'
 import type { TypeSlug } from './data-types'
+import { restedMinutes } from './rhythm'
 import { conditionEnvAt, projectStreak } from './session'
 import type { PlayerState, WeatherInput } from './state'
 import { addDays, inHourWindow, localToTs, MINUTE_MS, startOfLocalDay, toLocal, type TimeZoneSpec } from './time'
@@ -166,7 +167,7 @@ function activationFor(type: TypeSlug, env: ConditionEnv, state: PlayerState, fr
       return { kind: 'duration', minMinutes: c.fightingMinMinutes }
     case 'electric': {
       const last = state.lastSessionEndedAt
-      const deadline = last === null ? null : last + c.electricChainGapMinutes * MINUTE_MS
+      const deadline = last === null ? null : last + (c.electricChainGapMinutes + restedMinutes(state)) * MINUTE_MS
       return {
         kind: 'chain',
         maxMinutes: c.electricMaxMinutes,

@@ -60,6 +60,7 @@ import {
   type ActiveSession,
   type EngineContext,
   type PlayerState,
+  type RestRecord,
   type Rng,
   type SessionResult,
   type TypeSlug,
@@ -68,7 +69,7 @@ import {
   monthKey,
   weekKey,
 } from '../engine'
-import { EMPTY_DOC, type ActionResults, type GameAction, type GameActionType, type GameDoc, type LastOutcome, type SessionTimer } from './protocol'
+import { EMPTY_DOC, type ActionResults, type BreakTimer, type GameAction, type GameActionType, type GameDoc, type LastOutcome, type SessionTimer } from './protocol'
 import { resolveSessionWeather, toGeoCell } from './weather'
 
 /** Days a timezone change stays locked (prevents shifting day/week keys to farm streaks and leagues). */
@@ -120,6 +121,9 @@ export const DEV_ACTIONS: ReadonlySet<GameActionType> = new Set<GameActionType>(
 export function isDevAction(type: GameActionType): boolean {
   return DEV_ACTIONS.has(type)
 }
+
+/** The break a timer stands for, once completed. */
+const restOf = (b: BreakTimer): RestRecord => ({ startedAt: b.startedAt, endedAt: b.endsAt, minutes: b.minutes })
 
 /** Timer for the active session, rebuilt if it was lost. */
 export function timerOf(doc: Pick<GameDoc, 'player' | 'timer'>): SessionTimer | null {
@@ -207,7 +211,10 @@ function reduce(doc: GameDoc, a: GameAction, env: ActionEnv): Out {
 
     // ---- Study session ----------------------------------------------------
     case 'start': {
-      const r = startSession(p, { plannedMinutes: a.minutes, startedAt: t }, ctx)
+      // A break that already ran out but was not collected (another tab, a study group) still counts.
+      const b = doc.breakTimer
+      const rested = b && t >= b.endsAt ? completeBreak(p, t, ctx, restOf(b)) : p
+      const r = startSession(rested, { plannedMinutes: a.minutes, startedAt: t }, ctx)
       if (!r.ok) return fail(r.error)
       const { weather } = resolveSessionWeather(env.weather, p.profile.weather, env.dev)
       const started = r.value.state.activeSession
@@ -269,6 +276,8 @@ function reduce(doc: GameDoc, a: GameAction, env: ActionEnv): Out {
     }
     case 'markNotified': {
       const timer = timerOf(doc)
+      // No session timer: the page already told the player the break is over (no push needed).
+      if (!timer && doc.breakTimer) return done({ ...doc, breakTimer: { ...doc.breakTimer, notified: true } })
       if (!timer) return fail('no_session')
       return done({ ...doc, timer: { ...timer, notified: true } })
     }
@@ -320,7 +329,7 @@ function reduce(doc: GameDoc, a: GameAction, env: ActionEnv): Out {
       return withPlayer(r.value.state, { outcome: r.value.outcome })
     }
     case 'applyStatus': {
-      const r = applyStatusCharge(p, a.chargeId, a.ref)
+      const r = applyStatusCharge(p, a.chargeId, a.ref, ctx)
       return r.ok ? withPlayer(r.value) : fail(r.error)
     }
     case 'reroll': {
@@ -328,7 +337,7 @@ function reduce(doc: GameDoc, a: GameAction, env: ActionEnv): Out {
       return r.ok ? withPlayer(r.value) : fail(r.error)
     }
     case 'assignDamage': {
-      const r = assignDamage(p, { waveIndex: a.waveIndex, uid: a.uid, wildIndex: a.wildIndex }, rng, ctx)
+      const r = assignDamage(p, { waveIndex: a.waveIndex, uid: a.uid, ...(a.attackType ? { type: a.attackType } : {}), wildIndex: a.wildIndex }, rng, ctx)
       return r.ok ? withPlayer(r.value) : fail(r.error)
     }
     case 'autoAssignDamage': {
@@ -467,7 +476,7 @@ function reduce(doc: GameDoc, a: GameAction, env: ActionEnv): Out {
       const b = doc.breakTimer
       if (!b) return fail('no_break')
       const rewarded = t >= b.endsAt
-      return done({ ...doc, breakTimer: null, lastBreakFor: b.forSession, player: rewarded ? completeBreak(p, t, ctx) : p }, { rewarded })
+      return done({ ...doc, breakTimer: null, lastBreakFor: b.forSession, player: rewarded ? completeBreak(p, t, ctx, restOf(b)) : p }, { rewarded })
     }
 
     // ---- Dev helpers (gated in applyAction) ---------------------------------

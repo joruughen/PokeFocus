@@ -99,6 +99,7 @@ export function EvoLine({ slug, known, onPick, className }: { slug: string; know
     )
   }
 
-  if (root.evolutions.length === 0) return <p className={cx('text-sm text-mist-300', className)}>{t('evo.none', { name: names.species(slug) })}</p>
+  // A species the player has not seen keeps its name hidden here too.
+  if (root.evolutions.length === 0) return <p className={cx('text-sm text-mist-300', className)}>{t('evo.none', { name: known?.(slug) === 'unknown' ? t('dex.unknownName') : names.species(slug) })}</p>
   return <div className={cx('overflow-x-auto pb-1', className)}>{branch(root)}</div>
 }

@@ -282,20 +282,33 @@ M = Condición_de_tipo (1.0–1.5) × Vínculo (1.0–1.2) × Foco_efectivo × E
 Los PS son la **energía del Pokémon a lo largo del día**. Se gastan al actuar y se recuperan cada día.
 
 - **Gasto:** cada acción cuesta `0.4 + Nivel / 45` de energía (`energy.costBase`, `energy.costLevelDivisor`) **[calibrar]**. Como el costo es por acción, los Pokémon rápidos se cansan antes. La Velocidad y los PS se equilibran entre sí: Jolteon actúa mucho y se agota pronto; Snorlax actúa poco y aguanta todo el día.
-- **Objetivo de diseño:** un Pokémon que hace **todas** las sesiones de 25 min seguidas, sin descansos ni pociones, se agota en **~4–6 sesiones**, contando el gasto de sus acciones y el contraataque de cada salvaje al que ataca (§11.4). Simulador: mediana 4.3–4.5 sesiones en los niveles 10–50 (p10–p90: 3.6–5.2), docs/balance-report.md §11. Los de PS alto (Snorlax, Chansey, Lapras) son los aliados de los maratones de estudio.
+- **Objetivo de diseño:** un Pokémon que hace **todas** las sesiones de 25 min seguidas, sin descansos ni pociones, se agota en **~4–6 sesiones**, contando el gasto de sus acciones y el contraataque de cada salvaje al que ataca (§11.4; uno por ficha, es decir, por tipo de ataque). Simulador: mediana 4.3–4.5 sesiones en los niveles 10–50 (p10–p90: 3.6–5.2), docs/balance-report.md §11; con las fichas por tipo (2026-12-02, carga de técnicas por defecto: 1.0–1.3 fichas por sesión) la mediana queda en 4.0–4.4 y el p10 baja a 2.8–3.2 (los que usan dos tipos). Quien equipa 3–4 tipos distintos recibe 3–4 contraataques por oleada y se agota en ~2–3 sesiones: es una decisión del jugador (más cobertura de tipos, más desgaste). Los de PS alto (Snorlax, Chansey, Lapras) son los aliados de los maratones de estudio.
 - **Agotado (0 PS):** deja de actuar (no genera puntos, Puntos de captura ni técnicas), pero **sigue ganando la EXP de la sesión**. Estudiar siempre compensa; rotar el equipo es lo que mantiene los puntos.
 - **Reinicio diario:** todos los Pokémon recuperan el 100% de su energía a las **05:00** de la zona horaria del perfil.
 - **Recuperación durante el día:**
 
 | Fuente | Efecto |
 |---|---|
-| **Completar el descanso** del pomodoro | +10% de PS a todo el equipo (premia descansar de verdad) |
+| **Completar el descanso** del pomodoro | +10% de PS a todo el equipo con 5 min, +15% con 10 y +20% con 15, hasta lo que se ganó la sesión (§5.4) |
 | Estar en la caja (fuera del equipo) | +10% de PS por hora |
 | Técnicas de curación (§7.1) | Se activan durante la sesión con su probabilidad (§7.2) |
 | Habilidades (§6.3) | Regeneración, Cura Natural |
 | Objetos | Poción (+20 PS), Superpoción (+50), Hiperpoción (+120), Revivir (de 0 al 50%) desde misiones y Recogida |
 
 - La interfaz muestra la barra de PS de cada miembro del equipo en la pantalla previa a la sesión, durante la sesión y en las oleadas, y avisa cuando alguno no va a llegar al final.
+
+
+### 5.4 Ritmo pomodoro (decidido el 2026-12-02, `rhythm`, `src/engine/rhythm.ts`)
+
+Respetar el descanso y volver a estudiar tiene premio. Saltárselo no quita nada: solo no suma.
+
+- **Cadena:** una sesión válida de **25 min o más** (`rhythm.minMinutes`), no cancelada, abre o alarga una cadena. Para que la siguiente sesión cuente como un ciclo más hay que **empezar el descanso en los 10 min** tras terminar la sesión (`breakStartMinutes`), **completarlo** (terminarlo antes no cuenta) y **empezar la siguiente sesión en los 10 min** tras el final del descanso (`returnMinutes`). Si no, la cadena empieza de nuevo. Lo decide el servidor con su reloj.
+- **Bonus:** **+5 % de EXP y de puntos por ciclo seguido** (`stepBonus`), hasta **+15 %** (`maxSteps` = 3). Se aplica a la sesión que sigue al descanso, después de todos los demás multiplicadores y antes del rendimiento diario (§3.3); el informe de puntos lo muestra como paso «Ritmo pomodoro». No toca el Polvo, las Balls ni las oleadas.
+- **Curación por duración:** el descanso cura +10 % (5 min), +15 % (10 min) o +20 % (15 min) (`energy.breakRecoverPct` + `breakRecoverStepPct` por tramo), **hasta el tramo que se ganó la sesión**: 25 min → 5 min de descanso, 50 min → 10, 75 min o más → 15. Cada **4.º ciclo seguido** (`longBreakEvery`) gana el descanso largo aunque la sesión fuera de 25 min, como el pomodoro clásico. Así «25 de estudio y 15 de descanso» se puede hacer pero no cura más que 5 min, y el descanso largo llega cuando toca.
+- **Eléctrico:** los minutos de un descanso completo no cuentan para su «≤ 15 min después de la anterior» (§9.2), así que descansar ya no le quita el bonus.
+- **Avisos:** la oferta de descanso, la pantalla del descanso y el Inicio muestran la cuenta atrás de cada ventana («Ritmo pomodoro ×N»). Al acabar el descanso suena el aviso y, con la página cerrada, llega una notificación push (`break-end`) que recuerda los minutos para volver.
+- **Por qué así:** el descanso solo daba +10 % de PS, que el casual (1–3 sesiones al día) no necesita y que se recupera igual a las 05:00, en la Caja o con pociones; y nada llamaba a volver al terminar. Ahora lo que se premia es el ciclo completo (estudiar, descansar, volver), no la energía.
+- **Verificado con el simulador** (16 semanas, 8 jugadores por perfil, mismos jugadores con y sin bonus): el casual y el maratonista que no descansa no cambian (0 %); quien encadena sesiones con descanso gana +5 % (constante), +7 % (exámenes) y +9,5 % (noctámbulo, sube de Maestra 2 a 3) de puntos semanales a la semana 16; el nivel medio del equipo se mueve menos de 1. Los umbrales de liga salen del casual, así que no cambian.
 
 ---
 
@@ -395,10 +408,38 @@ Cada técnica pertenece a **una de tres categorías**, que definen **cuándo** t
 | Categoría | Cuándo actúa | Ejemplo |
 |---|---|---|
 | **De daño** (potencia > 0) | En **cada acción**: el Pokémon usa al azar una de sus técnicas de daño equipadas y produce Energía de **ese tipo** (§11.3) | Ascuas → Energía Fuego |
+| **De daño + Activable** (técnicas «a todos») | Como las de daño y, además, en cada acción que la usa tira `actions.spreadChance` (**8 %**): si sale, ese golpe llega a **todos** los salvajes de su oleada (×0.75 en cada uno) | Terremoto, Onda Ígnea |
 | **Pasiva** | **Siempre activa** mientras esté equipada, si se cumple su condición | Paz Mental en sesiones ≥ 50 min |
 | **Activable** | En cada acción, **cada** técnica activable equipada tira su propia probabilidad (§7.2). **Puede activarse varias veces por sesión**, hasta su límite | Recuperación cura cuando se activa |
 
 Las activaciones se calculan en el servidor a lo largo de la sesión y se muestran en el **resumen al terminar** ("Gengar activó Hipnosis ×2").
+
+**Técnicas a todos (decidido el 2026-12-02).** Las técnicas de daño que en los juegos golpean a **varios rivales** (dato importado de PokeAPI `target` = `all-opponents` o `all-other-pokemon`, `Move.target`) siguen siendo de daño y **además son activables**: la ficha de la técnica dice **«Daño + Activable»**. No están en `custom-techniques.json`: las decide el dato. Hoy son 30:
+
+| Técnica | Tipo | Potencia | Técnica | Tipo | Potencia |
+|---|---|---:|---|---|---:|
+| Terremoto | Tierra | 100 | Terratemblor | Tierra | 60 |
+| Surf | Agua | 90 | Agua Lodosa | Agua | 90 |
+| Salpicar (Water Spout) | Agua | 150 | Burbuja | Agua | 40 |
+| Onda Ígnea | Fuego | 95 | Humareda | Fuego | 80 |
+| Ventisca | Hielo | 110 | Viento Hielo | Hielo | 55 |
+| Nieve Polvo | Hielo | 40 | Avalancha | Roca | 75 |
+| Chispazo | Eléctrico | 80 | Electrotela | Eléctrico | 55 |
+| Hoja Afilada | Planta | 55 | Tormenta Floral | Planta | 90 |
+| Ácido | Veneno | 40 | Onda Tóxica | Veneno | 95 |
+| Explosión | Normal | 250 | Autodestrucción | Normal | 200 |
+| Vozarrón | Normal | 90 | Meteoros | Normal | 60 |
+| Viento Cortante | Normal | 80 | Ciclón | Dragón | 40 |
+| Aire Afilado | Volador | 60 | Brillo Mágico | Hada | 80 |
+| Voz Cautivadora | Hada | 40 | Alarido | Siniestro | 55 |
+| Giro Vil | Siniestro | 60 | Sincrorruido | Psíquico | 120 |
+
+No lo son Magnitud (sin potencia fija: no existe en PokeFocus), Chirrido (de estado) ni Vendaval (un solo objetivo).
+
+- **Tirada:** cada acción en que el Pokémon usa la técnica tira `actions.spreadChance` = **8 %** (plana: sin Mult_Técnica ni Dominio). Si sale, ese golpe es un **golpe a todos**: llega a cada salvaje de la oleada de su bloque de 25 min con `capture.spreadMult` = **×0.75** (el modificador de los combates dobles; con un solo salvaje, ×1). Si no sale, es un golpe normal a un salvaje.
+- **Por qué 8 %:** con ×0.75 el golpe a todos vale `0.75 · N` golpes en una oleada de N salvajes, así que la técnica gana `8 % · (0.75 · N − 1)` de daño frente a una de la misma potencia a un solo objetivo: **+4 %** con 2 salvajes (Base), **+11 %** con 3, **+19 %** con 5 (Ultra), **+30 %** con 6 (Maestra). Con la oleada media del jugador constante (≈ 4.2) queda en **≈ +16 %** (medido con el motor: +5,6 % / +11 % / +19 % / +30 % en Base 1, Super 1, Ultra 1 y Maestra 1).
+- **En las oleadas:** el golpe a todos se ve en el panel de **técnicas activadas** de su oleada como una entrada informativa, no elegible («Charizard: Onda Ígnea ×2 — golpea a todos»); pertenece a la oleada del bloque en que saltó, como las cargas. Se aplica solo cuando ese Pokémon ataca con su **ficha de ese tipo** (§11.4): la parte «a todos» daña a todos los salvajes de la oleada y solo contraataca el salvaje al que se manda la ficha (sigue siendo un ataque). Con la preferencia Auto ya cuenta en la vida de todos.
+- **Resumen de sesión:** cuenta como activación de la técnica (tiradas, activaciones y probabilidad, como las activables; y en «técnicas activadas» de la sesión y las misiones).
 
 Técnicas especiales (81: las 40 del Pack 1 y 41 más con Kanto completo, diseñadas a mano; la lista completa y sus parámetros están en `data/overrides/custom-techniques.json`, construidas con las primitivas de `docs/effects.md`). La **probabilidad base** es por acción **[calibrar]**:
 
@@ -411,8 +452,10 @@ Técnicas especiales (81: las 40 del Pack 1 y 41 más con Kanto completo, diseñ
 | Foco Energía | Activable | Las 5 acciones siguientes del Pokémon dan ×2 puntos | 4% | 1 |
 | Danza Lluvia / Día Soleado / Granizo | Activable | Activa la condición de Agua / Fuego / Hielo para todo el equipo durante el resto de la sesión | 5% | 1 |
 | Dulce Aroma | Activable | +1 Pokémon en el grupo salvaje | 4% | 1 |
-| Hipnosis / Somnífero / Bostezo | Activable | Un salvaje que elijas sale **dormido** (×2.5 a la captura) | 6% | 2 |
-| Onda Trueno / Paralizador | Activable | Un salvaje que elijas sale **paralizado** (×1.5 a la captura) | 8% | 2 |
+| Hipnosis / Somnífero / Bostezo | Activable | Un salvaje que elijas sale **dormido** (×2.5 a la captura; nunca contraataca) | 6% | 2 |
+| Onda Trueno / Paralizador / Deslumbrar | Activable | Un salvaje que elijas sale **paralizado** (×1.5 a la captura; solo un 25 % de las veces deja de contraatacar). Más frecuente pero más débil que el sueño (cambiado el 2026-12-02: era 8 % / 2 y bloqueaba siempre) | 12% | 3 |
+| Tóxico | Activable | Un salvaje que elijas queda **gravemente envenenado** (×1.5 a la captura; pierde n/16 de sus PS en su n-ésimo turno; sigue contraatacando) | 6% | 2 |
+| Polvo Veneno | Activable | Un salvaje que elijas queda **envenenado** (×1.5 a la captura; pierde 1/8 de sus PS por turno; sigue contraatacando) | 8% | 2 |
 | Rugido / Remolino | Activable | Puedes **descartar** un salvaje del grupo y sustituirlo por otro | 5% | 1 |
 | Recuperación / Respiro | Activable | Cura el 50% de los PS del Pokémon | 8% | 2 |
 | Síntesis / Sol Matinal | Activable | Cura el 50% de día, el 25% de noche | 9% | 2 |
@@ -430,6 +473,9 @@ Técnicas especiales (81: las 40 del Pack 1 y 41 más con Kanto completo, diseñ
 | Velo Sagrado | Pasiva | −15% de daño de contraataques a todo el equipo (no se acumula) | — | — |
 | Mal de Ojo / Bloqueo | Pasiva | Los salvajes aguantan 1 fallo más antes de escapar (no se acumula) | — | — |
 | Profecía / Rastreo | Pasiva | Muestra la calidad (IVs) de los salvajes | — | — |
+
+- **Por qué esos números (2026-12-02):** el sueño es la carga fuerte (×2.5 y sin contraataques), así que es la más rara (6 % / 2). La parálisis salta el doble de veces (12 % / 3) pero solo da ×1.5 y protege un 25 % de los ataques. **Tóxico** iguala al sueño en rareza (6 % / 2): su veneno crece cada turno (1/16, 2/16, 3/16…): con 4 ataques en la oleada ya quita 10/16 y con 6, más que toda la vida (queda en el mínimo), aunque tu daño sea flojo; además da ×1.5. **Polvo Veneno** (1/8 fijo por turno, también ×1.5) queda entre medias (8 % / 2): más que el sueño porque no evita contraataques, menos que la parálisis porque su pérdida de vida compite con el daño. Ninguno de los dos venenos evita contraataques.
+- **Las cargas son de su oleada:** cada carga pertenece a la oleada del bloque de 25 min en que saltó (oleada 1 = minutos 0–25, 2 = 25–50…), igual que las fichas de daño: solo se ve y se usa en esa oleada, y se pierde si pasas a la siguiente sin usarla (antes del 2026-12-02 las de toda la sesión se ofrecían en todas las oleadas).
 
 ### 7.2 Probabilidad de activación y Dominio
 
@@ -498,7 +544,7 @@ Los tipos importan **dos veces**:
 | Fuego | Clima soleado o temperatura ≥ 25 °C, o entre las 12:00 y las 18:00 | ×1.35 |
 | Agua | Lluvia en tu ciudad | ×1.50 |
 | Planta | Entre las 05:00 y las 12:00 | ×1.35 |
-| Eléctrico | Sesión ≤ 25 min y comenzada ≤ 15 min después de la anterior | ×1.40 |
+| Eléctrico | Sesión ≤ 25 min y comenzada ≤ 15 min después de la anterior (sin contar un descanso completo, §5.4) | ×1.40 |
 | Hielo | Temperatura ≤ 12 °C o nieve | ×1.50 |
 | Lucha | Sesión ≥ 50 min | ×1.40 |
 | Veneno | +8% por cada sesión anterior ese día (máximo +40%) | hasta ×1.40 |
@@ -672,7 +718,7 @@ Si un legendario o mítico **se escapa**, durante tus **3 sesiones siguientes** 
 R = capture_rate de la especie (mínimo 13 para legendarios y míticos; calibrado con el simulador)
 h = vida restante como fracción = max(0.05, 1 − Daño / PS_salvaje)
 p = min(1, (1 − 2h/3) · (R / 255) · Ball · Estado)
-Estado: dormido ×2.5, paralizado ×1.5, ninguno ×1.0
+Estado: dormido ×2.5, paralizado ×1.5, envenenado ×1.5, gravemente envenenado ×1.5, ninguno ×1.0
 ```
 
 Ejemplo con Mewtwo (R ajustado = 13):
@@ -690,17 +736,25 @@ Daño = Σ_tipo  Energía[tipo] · Efectividad(tipo, tipos_del_salvaje)
 
 - Se usa la tabla de tipos oficial: ×2, ×0.5, ×0 y combinaciones.
 - **El salvaje nunca se debilita:** su vida restante tiene un **mínimo del 5%** (el `max(0.05, …)` de §11.2), por fuerte que sea tu equipo. Siempre puedes intentar capturarlo.
-- Al aparecer cada salvaje se muestra su **barra de vida tras el daño** de tu equipo y su estado (dormido, paralizado).
-- Las técnicas de estado activadas durante la sesión permiten **elegir** a qué salvaje se aplica cada estado.
+- Al aparecer cada salvaje se muestra su **barra de vida tras el daño** de tu equipo y su estado (dormido, paralizado, envenenado; con veneno, también la vida que perderá en el turno siguiente).
+- Las técnicas de estado activadas durante la sesión permiten **elegir** a qué salvaje de **su oleada** se aplica cada estado (§7.1). Aplicar una carga no es un ataque: no provoca contraataque ni pasa un turno.
+- **Fichas de daño por tipo (decidido el 2026-12-02):** en el reparto manual cada Pokémon tiene **una ficha por tipo de ataque** que usó en el bloque (Charmander con Ascuas y Placaje: una ficha Fuego y una Normal; dos técnicas del mismo tipo comparten ficha). Cada ficha muestra sus propios golpes, su daño estimado y su eficacia contra el salvaje elegido, y se manda **por separado**: puede ir a otro salvaje y **cada ficha es un ataque** con su contraataque y su turno de veneno (§11.4). Las partidas guardadas antes (una ficha por Pokémon) se siguen viendo y resolviendo igual: la asignación de ese Pokémon cubre todos sus tipos.
+- **Golpes a todos:** los de las técnicas a todos (§7.1) van en la ficha de su tipo; al atacar con ella llegan a todos los salvajes de la oleada (×0.75), y solo contraataca el salvaje al que se manda la ficha.
+- **Veneno por ataque (cambiado el 2026-12-02: antes era por golpe):** las técnicas de daño de tipo **Veneno** pueden envenenar al salvaje que golpean. Se tira **una vez por ficha y salvaje alcanzado**, al atacar con ella (manual o Auto), con la probabilidad del efecto secundario original del movimiento (dato importado de PokeAPI, `ailment.chance`: Puya Nociva 30 %, Bomba Lodo 30 %, Polución 40 %, Colmillo Veneno 50 % y **grave**…) o, si el dato no la tiene (Ácido, Carga Tóxica…), `capture.poisonChancePerAttack` = **10 %**; con varias técnicas Veneno en la ficha cuenta la de mayor probabilidad. El número de golpes no la sube. Una ficha a todos (Ácido, Onda Tóxica) tira en cada salvaje. Las de otros tipos con veneno secundario (Doble Ataque, de tipo Bicho) no envenenan.
 
 ### 11.4 Contraataque del salvaje
 
 Un salvaje quita energía (PS, §5.3) a tus Pokémon en dos momentos:
 
-1. **Cuando lo atacas.** Mandar la ficha de daño de un Pokémon a un salvaje (§10, reparto del daño) **es un ataque y es definitivo**: no se puede deshacer ni cambiar de salvaje. El salvaje responde al momento con su mejor ataque **contra ese Pokémon**.
-   - **Auto** (botón o preferencia) también ataca de forma definitiva: cada Pokémon que falta ataca con el reparto automático y recibe el contraataque del salvaje al que más daño hace. Con la preferencia Auto activada, el ataque ocurre al lanzar la primera Ball de la oleada. **En el modo manual, lanzar una Ball no hace atacar a nadie y no bloquea la oleada (cambiado el 2026-11-16):** quien no asignes no ataca en esa oleada (no recibe contraataque, pero se pierde su daño) y puedes seguir asignando después de lanzar. Así cada Pokémon que actuó recibe **un** contraataque por oleada.
+1. **Cuando lo atacas.** Mandar una ficha de daño de un Pokémon a un salvaje (§10, reparto del daño; una ficha por tipo de ataque, §11.3) **es un ataque y es definitivo**: no se puede deshacer ni cambiar de salvaje. El salvaje responde al momento con su mejor ataque **contra ese Pokémon**. **Cada ficha es un ataque aparte con su propio contraataque** (decidido el 2026-12-02, sin descuento por «solo el primer ataque»): un Pokémon con dos tipos de ataque recibe dos contraataques por oleada si manda las dos fichas. Una ficha con golpes a todos sigue siendo un ataque: solo contraataca el salvaje al que se manda.
+   - **Botón Auto:** todas las fichas que faltan atacan de forma definitiva, una tras otra (orden del equipo), cada una al salvaje pendiente en el que hace **más daño útil** en proporción a su vida (cuenta la eficacia de su tipo; el daño que pasaría del mínimo del 5 % no cuenta; empate: más eficacia, luego el primero); cada ficha recibe el contraataque de su salvaje. **Preferencia Auto:** al lanzar la primera Ball de la oleada ataca cada ficha con el reparto automático (al azar, más hacia los salvajes con más vida) y recibe el contraataque del salvaje al que más daño hace esa ficha. **En el modo manual, lanzar una Ball no hace atacar a nadie y no bloquea la oleada (cambiado el 2026-11-16):** la ficha que no asignes no ataca en esa oleada (no recibe contraataque, pero se pierde su daño) y puedes seguir asignando después de lanzar. Así cada ficha que se manda recibe **un** contraataque.
    - **Un Pokémon agotado (0 PS) no puede atacar** (§5.3: no actúa): su ficha no se puede asignar y Auto lo deja fuera, así que su daño de esa oleada se pierde. Es lo coherente con "agotado = deja de actuar" y evita que un Pokémon a 0 sirva de escudo gratis.
-   - **Estados del salvaje.** Si una técnica de estado ha funcionado (Somnífero, Hipnosis, Onda Trueno…: el salvaje está **dormido** o **paralizado**), el salvaje **no contraataca** a quien le ataque. Da igual quién le puso el estado. No existe congelación en PokeFocus; si se añade, contaría igual. Por eso conviene usar las cargas de estado **antes** de atacar.
+   - **Estados del salvaje** (cambiado el 2026-12-02). Da igual quién le puso el estado; un salvaje tiene **como mucho un estado**.
+     - **Dormido:** no contraataca **nunca** a quien le ataque.
+     - **Paralizado:** se salta el contraataque solo con probabilidad `capture.paralysisSkipCounter` = **25 %**, tirada con el RNG del motor en el momento de cada ataque. Cuando ocurre, la ficha y el aviso dicen «paralizado: no pudo contraatacar».
+     - **Envenenado / gravemente envenenado:** sí contraataca, pero pierde vida en cada **turno**. Un turno = cualquier ataque (cada ficha de daño) de un miembro de tu equipo contra cualquier salvaje de la oleada (su contraataque forma parte del mismo turno; lanzar Balls o aplicar cargas no son turnos). Al final de cada turno, todo salvaje envenenado de la oleada pierde **1/8** de sus PS máximos (`capture.poisonPerTurn`); el gravemente envenenado (Tóxico, Colmillo Veneno) pierde **n/16** en su n-ésimo turno envenenado (`capture.toxicPerTurnStep`). Si el veneno llega por el propio ataque, ese turno ya cuenta. El mínimo del 5 % de vida se mantiene: el veneno nunca lo debilita.
+     - No existe congelación ni quemadura en PokeFocus. Conviene usar las cargas de estado **antes** de atacar (con Tóxico, cuantos más turnos le queden, más quita).
+   - **Inmunidades** (como en los juegos principales, 6.ª gen. en adelante): los de tipo **Eléctrico** no se paralizan; una parálisis de técnica **Eléctrica** (Onda Trueno) no afecta a los de tipo **Tierra** (Deslumbrar o Paralizador sí); los **polvos y esporas** (Paralizador, Somnífero, Espora, Polvo Veneno) no afectan a los de tipo **Planta**; los de tipo **Veneno** y **Acero** no se envenenan (ni por carga ni por golpe). La pantalla de oleadas no deja elegir a un salvaje inmune y dice por qué. Las cargas de habilidades (Electricidad Estática) no tienen técnica detrás: solo cuenta la inmunidad del propio estado.
 2. **Cuando falla una Ball.** El contraataque va **siempre al líder** (hueco 1); si está agotado, al siguiente del equipo con PS. Aquí el estado del salvaje no cuenta. Elegir líder es una decisión: conviene uno con mucha Energía y Aguante, y con tipos que resistan a lo que esperas encontrar.
 
 - **Daño** **[calibrar]**:
@@ -760,11 +814,11 @@ Además, con las horas de estudio (no con el nivel) crecen el **Vínculo** (§8)
 - **Soltar** da 1 caramelo (2 si estaba en 2.ª etapa, 3 si en 3.ª).
 - En la Caja, **Seleccionar** permite marcar varios Pokémon (los del equipo no) y soltarlos de una vez (máx. 200, todo o nada). La confirmación resume los caramelos por línea y avisa de shiny, legendarios/míticos, nivel ≥ 30, motes y equipos guardados.
 - **1 caramelo = 300 EXP** (media sesión de estudio) para cualquier Pokémon de esa línea.
-- **Caramelos de compañero (decidido el 2026-11-17, `progression.studyCandy`, `src/engine/studyCandy.ts`):** estudiar también da caramelos. Las **3 primeras sesiones válidas de cada día** (de 25 min o más, `perDay` = 3; era 1 hasta el 2026-12-01) dan **1 caramelo a cada línea evolutiva distinta del equipo** y **2 a la del líder** (slot 0); dos Pokémon de la misma línea cuentan una vez (el mayor valor), así que repetir especies no suma. `amount` y `leaderBonus` a 0 lo apagan; `perDay` = 1 vuelve a cobrar solo la primera sesión del día. **Aviso:** los números verificados de abajo (y el simulador) se midieron con `perDay` = 1; con 3 el jugador que estudia 3 sesiones largas al día recibe el triple de caramelos de compañero y aún no se ha vuelto a simular.
+- **Caramelos de compañero (decidido el 2026-11-17, revisado el 2026-12-02; `progression.studyCandy`, `src/engine/studyCandy.ts`):** estudiar también da caramelos. **Cada sesión válida de 25 min o más** da **1 caramelo a cada línea evolutiva distinta del equipo** y **2 a la del líder** (slot 0), **hasta 10 al día por línea** (`dailyCap`, se lleva en `DaySummary.candyByLine`): el líder llega al tope en 5 sesiones y el resto en 10. Dos Pokémon de la misma línea cuentan una vez (el mayor valor), así que repetir especies no suma. `amount` y `leaderBonus` a 0 lo apagan. Antes eran «las N primeras sesiones del día» (`perDay`: 1 hasta el 2026-12-01, 3 un día); el tope por línea premia más al que estudia más sin dejar que una sola línea se dispare.
   - **Por qué:** la línea de un inicial es solo el ~0.7 % de los salvajes; con capturas, un casual real tardaba ~190 semanas en juntar los 25 caramelos de la 2.ª etapa y un jugador constante ~58 semanas en juntar los 100 de la 3.ª (el grueso de los caramelos sobraba en líneas que no usas). Con el bono, semanas para 25 / 100 caramelos de una línea: líder casual real 5 / 20, constante 1,6 / 6,4; resto del equipo casual real 9,5 / 38, constante 3 / 11,5 (el constante llega al nv. 36 hacia la semana 11).
   - **Por qué por día y no por sesión:** las sesiones válidas empiezan en 15 min, así que contar sesiones se farmea con sesiones cortas; contar minutos deja fuera al casual (25 caramelos en ~33 semanas); por día el ritmo sigue al del nivel en todos los perfiles y el que más estudia recibe ~3 veces lo del casual (por sesión, 12 veces). Con 2 al día el jugador intenso recibe el doble (~87 caramelos/semana) y deja de notar el freno de los 100 caramelos.
   - **Verificado con el simulador** (52 semanas, 6 jugadores por perfil, el simulador ahorra caramelos de una línea solo cuando solo le faltan caramelos para evolucionar): nivel medio del equipo sin cambios (±0,8), puntos semanales de los casuales +5-6 % (evolucionan antes: etapa media del equipo 1,00 → 1,56 el casual real y 1,39 → 1,75 el casual) y de los intensos dentro del ruido (±3 %). El Polvo sigue limitando el EXP de los caramelos.
-  - Notificación: la pantalla de resultados lista cada línea con su cantidad (evento `studyCandy`) o recuerda que hoy ya se cobraron.
+  - Notificación: la pantalla de resultados lista cada línea con su cantidad y lo que lleva hoy (`6/10`) (evento `studyCandy`), o recuerda que todas las líneas del equipo ya llegaron al tope.
 
 ### 12.3 Polvo de Estudio: el freno
 
@@ -919,7 +973,7 @@ Escalera resultante (puntos semanales):
 - **La liga se reinicia cada semana:** el lunes a las 00:00 todos vuelven a **Base 1** y suben a medida que acumulan puntos esa semana. El **rango actual** (el que fija el tamaño de oleada y las etapas de salvaje) es el que llevas en la semana en curso al empezar cada sesión.
 - **Mejor rango:** se guarda `league.bestRank` (posición en la escalera). **Compatibilidad:** `bestLeague` (las 4 ligas grandes) se sigue guardando y actualizando; las partidas anteriores (alpha) sin `bestRank` cuentan como el subrango 1 de su `bestLeague`. Los puntos ya guardados no cambian: el rango se recalcula de ellos.
 - **La liga mensual** usa la misma escalera con umbrales ×4 (también con subrangos, que salen de los puntos) y se reinicia el día 1 de cada mes. Es solo de ranking: no afecta a las oleadas ni da premios.
-- **Rankings por rango:** por defecto el jugador ve el ranking **de su rango (liga + subrango) en su país**; puede elegir cualquier otro rango, «Todos los rangos» (su país, el global o el de amigos sin filtrar) y el semanal o el mensual. El de amigos nunca se filtra por rango. Si el tablero de rango + país tiene **menos de 20 jugadores** (`podium.minPlayers`), se muestra el **global de ese rango** con un aviso. Cada fila muestra su rango, calculado de los puntos. Rendimiento: un tablero de rango es un intervalo de puntos `[desde, hasta)` sobre el índice `league_scores_rank_idx` (sin migración), con el top 100 elegido antes de unir usuarios y documentos, y caché de 10 s por tablero (ámbito × periodo × país × rango).
+- **Rankings por rango:** por defecto el jugador ve **«Todos los rangos»** en su país (desde el 2026-12-01; antes era el de su rango); puede elegir **su rango (liga + subrango)** o cualquier otro, el global o el de amigos, y el semanal o el mensual. El de amigos nunca se filtra por rango. Si el tablero de rango + país tiene **menos de 20 jugadores** (`podium.minPlayers`), se muestra el **global de ese rango** con un aviso. Cada fila muestra su rango, calculado de los puntos. Rendimiento: un tablero de rango es un intervalo de puntos `[desde, hasta)` sobre el índice `league_scores_rank_idx` (sin migración), con el top 100 elegido antes de unir usuarios y documentos, y caché de 10 s por tablero (ámbito × periodo × país × rango).
 - **Premios (Polvo, nada de poder):**
   - **Subir de rango:** cada escalón alcanzado en la semana da `rankUpDust.base + rankUpDust.perRank · escalón` = **10 + 2·escalón** de Polvo (Base 2: 12; Super 1: 20; Ultra 1: 30; Maestra 1: 40; Maestra 25: 88). Como los puntos de la semana solo suben, cada escalón se cobra **una vez por semana**. Referencia: un nivel de entrenador da `50 + 10·nivel` (250 a nv. 20); una semana del constante (de Base 1 a Maestra 6) suma 620 de Polvo, unos 2-3 niveles de entrenador; el casual (hasta Super 5) 180.
   - **Podio semanal:** al cerrar la semana, los 3 primeros del **tablero de su rango final en su país** (o del global de ese rango si el país tiene menos de 20 jugadores; sin podio si el global tampoco llega) ganan `(podium.dustBase + podium.dustPerRank · escalón) × [1; 0,6; 0,4]` = **(50 + 10·escalón)** × 1/0,6/0,4 de Polvo (Ultra 1: 150/90/60; Maestra 25: 440/264/176), la misma forma que el Polvo de nivel de entrenador.

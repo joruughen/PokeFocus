@@ -82,9 +82,9 @@
  *            guarantees them; legendaries with the best ball (Ultra > Great > Poké) until they flee;
  *            valuable wilds with a Great Ball while more than 2 are banked, else Poké Ball; low-value
  *            wilds only while 8+ balls are banked; stop a wild when its chance drops below 4 %.
- * Charges    Sleep before paralysis, on the unprotected wild with the largest value × (1 − catch
- *            chance), only if that is worth it (or it is the last wave). Reroll on the least valuable
- *            wild when its value is low (< 16).
+ * Charges    Only the charges of the current wave (they belong to their 25-min block). Sleep, then bad
+ *            poison, paralysis, poison, on the unprotected, non-immune wild with the largest value × (1 −
+ *            catch chance). Reroll on the least valuable wild when its value is low (< 16).
  * Candies    Before each session, one candy at a time on the lowest-level member of {team + the 2 best
  *            bench Pokémon by potential at the level cap} that can take one and affords the Polvo.
  *            (Experiment options of `runPlayer`, not used by the reports: `reserveForEvolution` saves the candies of a

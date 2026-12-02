@@ -70,6 +70,8 @@ export interface BreakTimer {
   startedAt: number
   endsAt: number
   minutes: number
+  /** The page already announced its end: the server sends no push. */
+  notified?: boolean
 }
 
 /** One row per user in `player_doc.doc`. `player` is null until the starter is chosen. */
@@ -120,9 +122,12 @@ export type GameAction =
   | { type: 'throwBall'; ref: WildRef; ball: ThrowBall }
   | { type: 'applyStatus'; chargeId: string; ref: WildRef }
   | { type: 'reroll'; chargeId: string; ref: WildRef }
-  /** Manual damage split: send a member's damage token of a wave to a wild (`null` = take it back). */
-  | { type: 'assignDamage'; waveIndex: number; uid: string; wildIndex: number }
-  /** Unassigned tokens of the wave take the automatic split. */
+  /**
+   * Manual damage split: send a member's damage token of attack type `attackType` in a wave to a wild (an
+   * attack, irreversible). Without `attackType` (older clients) every token of the member not sent yet attacks that wild.
+   */
+  | { type: 'assignDamage'; waveIndex: number; uid: string; attackType?: TypeSlug; wildIndex: number }
+  /** Every token not sent yet attacks the wild where it does the most useful damage. */
   | { type: 'autoAssignDamage'; waveIndex: number }
   /** Preference copied into the next claimed encounter (`EncounterState.damageMode`). */
   | { type: 'setAutoDamage'; value: boolean }
@@ -884,7 +889,7 @@ export interface PushSubscribeRequest {
 
 /** JSON body of every push the server sends (already localized to the player's language). */
 export interface PushPayload {
-  type: 'session-end' | 'test' | 'trade'
+  type: 'session-end' | 'break-end' | 'test' | 'trade'
   title: string
   body: string
   tag: string

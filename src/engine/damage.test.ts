@@ -5,6 +5,7 @@ import { counterDamage } from './counter'
 import {
   assignDamage,
   autoAssignDamage,
+  autoTokenTarget,
   damageTokens,
   effectiveHits,
   estimateTokenDamage,
@@ -12,7 +13,10 @@ import {
   lockWaveAttacks,
   lockWaveDamage,
   previewAssignment,
+  recomputeWaveDamage,
   setAutoDamage,
+  tokenAttack,
+  tokenKey,
   wastedDamage,
 } from './damage'
 import { createRng } from './rng'
@@ -63,7 +67,7 @@ describe('damage split: modes', () => {
         expect(x.hpFraction).toBe(1)
       }
       const tokens = damageTokens(w)
-      expect(tokens.map((t) => t.uid).sort()).toEqual(['a', 'b'])
+      expect([...new Set(tokens.map((t) => t.uid))].sort()).toEqual(['a', 'b'])
       expect(tokens.every((t) => t.assigned === null && t.hits > 0)).toBe(true)
     }
   })
@@ -77,10 +81,21 @@ describe('damage split: modes', () => {
 })
 
 describe('damage split: tokens and attacks (GDD §11.4)', () => {
+  it('one token per member and attack type: Charmander (Ember + Tackle) has a Fire and a Normal token', () => {
+    const w = wave0(claimed(false))
+    const tokens = damageTokens(w)
+    expect(tokens.filter((t) => t.uid === 'a').map((t) => t.type)).toEqual(['water'])
+    expect(tokens.filter((t) => t.uid === 'b').map((t) => t.type).sort()).toEqual(['fire', 'normal'])
+    for (const tk of tokens) {
+      expect(tk.key).toBe(tokenKey(tk.uid, tk.type))
+      expect(tk.moves.every((m) => m.type === tk.type)).toBe(true)
+    }
+  })
+
   it('a token sums its hits by move; ×N matches the per-group count', () => {
     const w = wave0(claimed(false))
     for (const tk of damageTokens(w)) {
-      const groups = w.hits!.filter((h) => h.uid === tk.uid)
+      const groups = w.hits!.filter((h) => h.uid === tk.uid && h.type === tk.type)
       expect(tk.hits).toBe(groups.reduce((a, h) => a + Math.max(1, Math.round(h.units)), 0))
       expect(tk.moves.reduce((a, m) => a + m.hits, 0)).toBe(tk.hits)
       const units = groups.reduce((a, h) => a + h.units, 0)
@@ -92,21 +107,22 @@ describe('damage split: tokens and attacks (GDD §11.4)', () => {
     const s = claimed(false)
     const w = wave0(s)
     const tk = damageTokens(w).find((t) => t.uid === 'a')!
-    const next = must(assignDamage(s, { waveIndex: 0, uid: 'a', wildIndex: 0 }, rng()))
+    const next = must(assignDamage(s, { waveIndex: 0, uid: 'a', type: 'water', wildIndex: 0 }, rng()))
     const w1 = wave0(next)
     const est = estimateTokenDamage(tk, w.wilds[0]!)
     expect(w1.wilds[0]!.damage).toBeCloseTo(est.damage)
     expect(w1.wilds[0]!.hpFraction).toBeCloseTo(hpFractionAfter(est.damage, w.wilds[0]!.maxHp, cfg))
     expect(w1.wilds.slice(1).every((x) => x.damage === 0)).toBe(true)
-    expect(previewAssignment(w, 'a', 0).wilds[0]!.damage).toBeCloseTo(est.damage)
+    expect(previewAssignment(w, 'a:water', 0).wilds[0]!.damage).toBeCloseTo(est.damage)
+    expect(w1.assignments).toEqual({ 'a:water': 0 })
     // The counterattack: on 'a', not on the leader... 'a' is the leader here, so check with b too.
-    const atk = w1.attacks!.a!
+    const atk = w1.attacks!['a:water']!
     expect(atk.wildIndex).toBe(0)
     expect(atk.skipped).toBeNull()
     expect(atk.counter!.targetUid).toBe('a')
     expect(next.pokemon.a!.energy.current).toBeCloseTo(s.pokemon.a!.energy.current - atk.counter!.damage)
-    const viaB = must(assignDamage(s, { waveIndex: 0, uid: 'b', wildIndex: 0 }, rng()))
-    expect(wave0(viaB).attacks!.b!.counter!.targetUid).toBe('b')
+    const viaB = must(assignDamage(s, { waveIndex: 0, uid: 'b', type: 'fire', wildIndex: 0 }, rng()))
+    expect(wave0(viaB).attacks!['b:fire']!.counter!.targetUid).toBe('b')
     expect(viaB.pokemon.a!.energy.current).toBe(s.pokemon.a!.energy.current)
     expect(viaB.pokemon.b!.energy.current).toBeLessThan(s.pokemon.b!.energy.current)
   })
@@ -114,8 +130,8 @@ describe('damage split: tokens and attacks (GDD §11.4)', () => {
   it('the counter of an attack is the wild\'s best type against the attacker, ×damageMult', () => {
     const s = claimed(false)
     const wild = wave0(s).wilds[0]!
-    const next = must(assignDamage(s, { waveIndex: 0, uid: 'b', wildIndex: 0 }, rng()))
-    const c = wave0(next).attacks!.b!.counter!
+    const next = must(assignDamage(s, { waveIndex: 0, uid: 'b', type: 'fire', wildIndex: 0 }, rng()))
+    const c = wave0(next).attacks!['b:fire']!.counter!
     const b = s.pokemon.b!
     const st = computeStats(b, ctx)
     if (!c.missed && c.healed === 0) {
@@ -126,46 +142,118 @@ describe('damage split: tokens and attacks (GDD §11.4)', () => {
   })
 
   it('attacks are irreversible: no reassigning, no taking back', () => {
-    const s = must(assignDamage(claimed(false), { waveIndex: 0, uid: 'a', wildIndex: 0 }, rng()))
-    expect(assignDamage(s, { waveIndex: 0, uid: 'a', wildIndex: 0 }, rng())).toEqual({ ok: false, error: 'already_attacked' })
+    const s = must(assignDamage(claimed(false), { waveIndex: 0, uid: 'a', type: 'water', wildIndex: 0 }, rng()))
+    expect(assignDamage(s, { waveIndex: 0, uid: 'a', type: 'water', wildIndex: 0 }, rng())).toEqual({ ok: false, error: 'already_attacked' })
     expect(assignDamage(s, { waveIndex: 0, uid: 'a', wildIndex: 1 }, rng())).toEqual({ ok: false, error: 'already_attacked' })
+    expect(assignDamage(s, { waveIndex: 0, uid: 'a', type: 'fire', wildIndex: 1 }, rng())).toEqual({ ok: false, error: 'unknown_token' })
+  })
+
+  it('each type token is its own attack: different wilds, one counterattack each, one turn each', () => {
+    const s = claimed(false)
+    const w = wave0(s)
+    const one = must(assignDamage(s, { waveIndex: 0, uid: 'b', type: 'fire', wildIndex: 0 }, rng()))
+    const two = must(assignDamage(one, { waveIndex: 0, uid: 'b', type: 'normal', wildIndex: 1 }, rng()))
+    const w2 = wave0(two)
+    expect(w2.assignments).toEqual({ 'b:fire': 0, 'b:normal': 1 })
+    const fire = w2.attacks!['b:fire']!
+    const normal = w2.attacks!['b:normal']!
+    expect(fire.wildIndex).toBe(0)
+    expect(normal.wildIndex).toBe(1)
+    // Two counterattacks on Charmander (no "first attack only" discount).
+    const lost = (fire.counter?.damage ?? 0) + (normal.counter?.damage ?? 0)
+    expect(two.pokemon.b!.energy.current).toBeCloseTo(s.pokemon.b!.energy.current - lost + (fire.counter?.healed ?? 0) + (normal.counter?.healed ?? 0))
+    expect(fire.counter).not.toBeNull()
+    expect(normal.counter).not.toBeNull()
+    // Each wild takes only its token's damage.
+    const [tf, tn] = [damageTokens(w).find((t) => t.key === 'b:fire')!, damageTokens(w).find((t) => t.key === 'b:normal')!]
+    expect(w2.wilds[0]!.damage).toBeCloseTo(estimateTokenDamage(tf, w.wilds[0]!).damage)
+    expect(w2.wilds[1]!.damage).toBeCloseTo(estimateTokenDamage(tn, w.wilds[1]!).damage)
+    // Without a type (older clients): every token of the member left attacks that wild, each with its counter.
+    const all = wave0(must(assignDamage(s, { waveIndex: 0, uid: 'b', wildIndex: 1 }, rng())))
+    expect(all.assignments).toEqual({ 'b:fire': 1, 'b:normal': 1 })
+    expect(Object.keys(all.attacks!).sort()).toEqual(['b:fire', 'b:normal'])
+  })
+
+  it('a poisoned wild loses its share once per token attack (two types = two turns)', () => {
+    const s0 = claimed(false)
+    const s = { ...s0, encounter: { ...s0.encounter!, waves: s0.encounter!.waves.map((w, i) => (i === 0 ? { ...w, wilds: w.wilds.map((x, k) => (k === 1 ? { ...x, status: 'poison' as const, poisonTurns: 0 } : x)) } : w)) } }
+    const one = must(assignDamage(s, { waveIndex: 0, uid: 'b', type: 'fire', wildIndex: 0 }, rng()))
+    const two = must(assignDamage(one, { waveIndex: 0, uid: 'b', type: 'normal', wildIndex: 0 }, rng()))
+    expect(wave0(one).wilds[1]!.poisonHpLoss).toBeCloseTo(cfg.capture.poisonPerTurn)
+    expect(wave0(two).wilds[1]!.poisonHpLoss).toBeCloseTo(2 * cfg.capture.poisonPerTurn)
+  })
+
+  it('older saves: a per-member assignment and attack still cover all of its types', () => {
+    const s0 = claimed(false)
+    const w0 = wave0(s0)
+    const legacyWave = { ...w0, assignments: { b: 0 }, attacks: { b: { wildIndex: 0, counter: null, skipped: null } } }
+    const s: PlayerState = { ...s0, encounter: { ...s0.encounter!, waves: [legacyWave, ...s0.encounter!.waves.slice(1)] } }
+    const tokens = damageTokens(legacyWave)
+    expect(tokens.filter((t) => t.uid === 'b').every((t) => t.assigned === 0)).toBe(true)
+    expect(tokens.find((t) => t.uid === 'a')!.assigned).toBeNull()
+    expect(tokenAttack(legacyWave, 'b', 'fire')).toEqual(legacyWave.attacks.b)
+    expect(effectiveHits(legacyWave).filter((h) => h.uid === 'b').every((h) => h.target === 0)).toBe(true)
+    // It renders its damage, refuses a second attack of 'b' and lets 'a' attack with the new keys.
+    const rec = recomputeWaveDamage(legacyWave)
+    const est = tokens.filter((t) => t.uid === 'b').reduce((a, t) => a + estimateTokenDamage(t, w0.wilds[0]!).damage, 0)
+    expect(rec.wilds[0]!.damage).toBeCloseTo(est)
+    expect(assignDamage(s, { waveIndex: 0, uid: 'b', type: 'fire', wildIndex: 1 }, rng())).toEqual({ ok: false, error: 'already_attacked' })
+    const r = wave0(must(assignDamage(s, { waveIndex: 0, uid: 'a', type: 'water', wildIndex: 1 }, rng())))
+    expect(r.assignments).toEqual({ b: 0, 'a:water': 1 })
+    expect(Object.keys(r.attacks!).sort()).toEqual(['a:water', 'b'])
+    // Auto leaves 'b' alone (already attacked).
+    const auto = wave0(must(autoAssignDamage(s, 0, rng())))
+    expect(Object.keys(auto.attacks!).sort()).toEqual(['a:water', 'b'])
   })
 
   it('an exhausted member cannot attack, and the Auto button / lock leave it out', () => {
     const s0 = claimed(false)
     const s = { ...s0, pokemon: { ...s0.pokemon, b: { ...s0.pokemon.b!, energy: { ...s0.pokemon.b!.energy, current: 0 } } } }
-    expect(assignDamage(s, { waveIndex: 0, uid: 'b', wildIndex: 0 }, rng())).toEqual({ ok: false, error: 'attacker_exhausted' })
+    expect(assignDamage(s, { waveIndex: 0, uid: 'b', type: 'fire', wildIndex: 0 }, rng())).toEqual({ ok: false, error: 'attacker_exhausted' })
     const auto = must(autoAssignDamage(s, 0, rng()))
-    expect(wave0(auto).assignments).toEqual({ a: 'auto' })
+    expect(Object.keys(wave0(auto).assignments!)).toEqual(['a:water'])
     expect(effectiveHits(wave0(auto)).every((h) => h.uid === 'a')).toBe(true)
-    expect(Object.keys(wave0(auto).attacks!)).toEqual(['a'])
+    expect(Object.keys(wave0(auto).attacks!)).toEqual(['a:water'])
   })
 
-  it('a status technique that worked means no counterattack (asleep or paralyzed)', () => {
+  it('asleep: never a counterattack; paralyzed: skipped only with paralysisSkipCounter', () => {
     const s0 = claimed(false)
     const charged: PlayerState = { ...s0, encounter: { ...s0.encounter!, charges: [{ id: 's1', kind: 'status', status: 'sleep', sourceUid: 'a', source: 'hypnosis' }] } }
     const slept = must(applyStatusCharge(charged, 's1', { waveIndex: 0, wildIndex: 0 }))
-    const r = must(assignDamage(slept, { waveIndex: 0, uid: 'a', wildIndex: 0 }, rng()))
-    expect(wave0(r).attacks!.a).toEqual({ wildIndex: 0, counter: null, skipped: 'asleep' })
+    const r = must(assignDamage(slept, { waveIndex: 0, uid: 'a', type: 'water', wildIndex: 0 }, rng()))
+    expect(wave0(r).attacks!['a:water']).toEqual({ wildIndex: 0, counter: null, skipped: 'asleep' })
     expect(r.pokemon.a!.energy.current).toBe(s0.pokemon.a!.energy.current)
 
     const s = { ...s0, encounter: { ...s0.encounter!, waves: s0.encounter!.waves.map((w, i) => (i === 0 ? { ...w, wilds: w.wilds.map((x) => ({ ...x, status: 'paralysis' as const })) } : w)) } }
-    for (let seed = 1; seed < 20; seed++) {
-      const p = must(assignDamage(s, { waveIndex: 0, uid: 'b', wildIndex: 0 }, createRng(seed)))
-      expect(wave0(p).attacks!.b).toEqual({ wildIndex: 0, counter: null, skipped: 'paralyzed' })
-      expect(p.pokemon.b!.energy.current).toBe(s0.pokemon.b!.energy.current)
+    let skipped = 0
+    const N = 400
+    for (let seed = 1; seed <= N; seed++) {
+      const p = must(assignDamage(s, { waveIndex: 0, uid: 'b', type: 'fire', wildIndex: 0 }, createRng(seed)))
+      const atk = wave0(p).attacks!['b:fire']!
+      if (atk.skipped) {
+        skipped++
+        expect(atk).toEqual({ wildIndex: 0, counter: null, skipped: 'paralyzed' })
+        expect(p.pokemon.b!.energy.current).toBe(s0.pokemon.b!.energy.current)
+      } else {
+        expect(atk.counter).not.toBeNull()
+      }
+      // Deterministic: the same seed gives the same outcome.
+      expect(wave0(must(assignDamage(s, { waveIndex: 0, uid: 'b', type: 'fire', wildIndex: 0 }, createRng(seed)))).attacks!['b:fire']).toEqual(atk)
     }
+    expect(cfg.capture.paralysisSkipCounter).toBe(0.25)
+    expect(skipped / N).toBeGreaterThan(0.18)
+    expect(skipped / N).toBeLessThan(0.32)
     // Without a status the same attack does draw a counterattack.
-    expect(wave0(must(assignDamage(s0, { waveIndex: 0, uid: 'b', wildIndex: 0 }, rng()))).attacks!.b!.skipped).toBeNull()
+    expect(wave0(must(assignDamage(s0, { waveIndex: 0, uid: 'b', type: 'fire', wildIndex: 0 }, rng()))).attacks!['b:fire']!.skipped).toBeNull()
   })
 
   it('counter abilities belong to the attacker (magic-guard, magic-bounce)', () => {
     const s = claimed(false, 3, { b: 'magic-guard' })
-    const r = must(assignDamage(s, { waveIndex: 0, uid: 'b', wildIndex: 0 }, rng()))
-    expect(wave0(r).attacks!.b!.counter!.damage).toBe(0)
+    const r = must(assignDamage(s, { waveIndex: 0, uid: 'b', type: 'fire', wildIndex: 0 }, rng()))
+    expect(wave0(r).attacks!['b:fire']!.counter!.damage).toBe(0)
     const s2 = claimed(false, 3, { b: 'magic-bounce' })
-    const r2 = must(assignDamage(s2, { waveIndex: 0, uid: 'b', wildIndex: 0 }, rng()))
-    const c = wave0(r2).attacks!.b!.counter!
+    const r2 = must(assignDamage(s2, { waveIndex: 0, uid: 'b', type: 'fire', wildIndex: 0 }, rng()))
+    const c = wave0(r2).attacks!['b:fire']!.counter!
     if (!c.missed) {
       expect(c.reflected).toBeGreaterThan(0)
       // The reflected HP survives the next attack's recompute.
@@ -183,29 +271,40 @@ describe('damage split: tokens and attacks (GDD §11.4)', () => {
     for (const m of est.moves) expect(m.effectiveness).toBeGreaterThanOrEqual(0)
   })
 
-  it('"Auto" button attacks with every token left (rolled split) and each draws one counterattack', () => {
-    const auto = wave0(claimed(true))
+  it('"Auto" button: every token left attacks the wild where it does the most useful damage, one counterattack each', () => {
     const s = claimed(false)
     const r = must(autoAssignDamage(s, 0, rng()))
     const w = wave0(r)
-    expect(w.assignments).toEqual({ a: 'auto', b: 'auto' })
+    expect(Object.keys(w.assignments!).sort()).toEqual(['a:water', 'b:fire', 'b:normal'])
+    expect(Object.values(w.assignments!).every((v) => typeof v === 'number')).toBe(true)
     expect(w.damageLocked).toBe(false)
-    expect(Object.keys(w.attacks!).sort()).toEqual(['a', 'b'])
-    for (const uid of ['a', 'b']) {
-      const atk = w.attacks![uid]!
-      expect(atk.wildIndex).not.toBeNull()
-      if (atk.counter) expect(atk.counter.targetUid).toBe(uid)
+    expect(Object.keys(w.attacks!).sort()).toEqual(['a:water', 'b:fire', 'b:normal'])
+    for (const [key, atk] of Object.entries(w.attacks!)) {
+      expect(atk.wildIndex).toBe(w.assignments![key])
+      if (atk.counter) expect(atk.counter.targetUid).toBe(key.split(':')[0])
     }
-    auto.wilds.forEach((x, i) => {
-      if (!w.wilds[i]!.extraHpLoss) expect(w.wilds[i]!.damage).toBeCloseTo(x.damage)
-    })
     // Nothing left to send.
     expect(assignDamage(r, { waveIndex: 0, uid: 'a', wildIndex: 0 }, rng())).toEqual({ ok: false, error: 'already_attacked' })
   })
 
+  it('autoTokenTarget: the most useful damage as a share of HP (effectiveness included, nothing below the floor)', () => {
+    const s = claimed(false)
+    const w = wave0(s)
+    const fire = damageTokens(w).find((t) => t.key === 'b:fire')!
+    // Two copies of the same wild but one is a Grass type (Fire ×2): Fire goes there.
+    const base = w.wilds[0]!
+    const wave = { ...w, wilds: [{ ...base, speciesSlug: 'rattata' }, { ...base, speciesSlug: 'oddish' }] }
+    expect(autoTokenTarget(wave, fire)).toBe(1)
+    // The same Grass wild already at the floor: the damage is useful on the other one.
+    const floored = { ...wave, wilds: [wave.wilds[0]!, { ...wave.wilds[1]!, hpFraction: cfg.capture.minHpFraction }] }
+    expect(autoTokenTarget(floored, fire)).toBe(0)
+    // Resolved wilds are skipped; none pending → null.
+    expect(autoTokenTarget({ ...wave, wilds: wave.wilds.map((x) => ({ ...x, outcome: 'caught' as const })) }, fire)).toBeNull()
+  })
+
   it('manual wave: a ball makes nobody attack and does not lock; its counterattack goes to the leader', () => {
     const s0 = claimed(false)
-    const r = must(assignDamage(s0, { waveIndex: 0, uid: 'b', wildIndex: 0 }, rng()))
+    const r = must(assignDamage(s0, { waveIndex: 0, uid: 'b', type: 'fire', wildIndex: 0 }, rng()))
     let t = null
     // Any wild of the wave and any seed whose throw fails (some wilds are near-certain catches).
     for (let seed = 1; seed < 200 && !t; seed++) {
@@ -216,8 +315,8 @@ describe('damage split: tokens and attacks (GDD §11.4)', () => {
     const w = wave0(t!.state)
     // Only 'b' attacked (the player sent it); 'a' was NOT made to attack by the throw, and the wave stays open.
     expect(w.damageLocked).toBeFalsy()
-    expect(w.assignments).toEqual({ b: 0 })
-    expect(Object.keys(w.attacks!)).toEqual(['b'])
+    expect(w.assignments).toEqual({ 'b:fire': 0 })
+    expect(Object.keys(w.attacks!)).toEqual(['b:fire'])
     // The ball's counterattack goes to the leader ('a'), though 'b' hit that wild.
     if (t!.outcome.kind === 'failed' && t!.outcome.counter) expect(t!.outcome.counter.targetUid).toBe('a')
     // The player can still choose for 'a' after the throw.
@@ -230,8 +329,8 @@ describe('damage split: tokens and attacks (GDD §11.4)', () => {
     const locked = lockWaveAttacks(s, 0, rng())
     const w = wave0(locked)
     expect(w.damageLocked).toBe(true)
-    expect(w.assignments).toEqual({ a: 'auto', b: 'auto' })
-    expect(Object.keys(w.attacks!).sort()).toEqual(['a', 'b'])
+    expect(w.assignments).toEqual({ 'a:water': 'auto', 'b:fire': 'auto', 'b:normal': 'auto' })
+    expect(Object.keys(w.attacks!).sort()).toEqual(['a:water', 'b:fire', 'b:normal'])
     wave0(s).wilds.forEach((x, i) => {
       if (!w.wilds[i]!.extraHpLoss) expect(w.wilds[i]!.damage).toBeCloseTo(x.damage)
     })
@@ -271,7 +370,7 @@ describe('damage split: tokens and attacks (GDD §11.4)', () => {
     const tk = damageTokens(w).find((t) => t.uid === 'a')!
     expect(w.wilds[0]!.damage).toBeCloseTo(estimateTokenDamage(tk, w.wilds[0]!).damage)
     expect(w.wilds[0]!.damage).toBeGreaterThan(0)
-    expect(assignDamage(rr, { waveIndex: 0, uid: 'b', wildIndex: 0 }, rng()).ok).toBe(true)
+    expect(assignDamage(rr, { waveIndex: 0, uid: 'b', type: 'fire', wildIndex: 0 }, rng()).ok).toBe(true)
   })
 
   it('wasted damage is what goes past the HP floor', () => {

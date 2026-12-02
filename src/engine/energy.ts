@@ -3,9 +3,10 @@
  * healing items.
  */
 import { defaultContext, type EngineContext } from './context'
-import { err, ok, type OwnedPokemon, type PlayerState, type Result } from './state'
+import { BREAK_TIER_MINUTES, breakHealPct } from './rhythm'
+import { err, ok, type OwnedPokemon, type PlayerState, type RestRecord, type Result } from './state'
 import { maxEnergyOf } from './stats'
-import { HOUR_MS, resetDayKeyOf } from './time'
+import { HOUR_MS, MINUTE_MS, resetDayKeyOf } from './time'
 
 /** Current energy fraction (0–1) of a Pokémon as stored (call refreshEnergy first for "now"). */
 export function energyFraction(p: OwnedPokemon, ctx: EngineContext = defaultContext()): number {
@@ -59,15 +60,21 @@ function healMember(p: OwnedPokemon, amount: number, ctx: EngineContext): OwnedP
   return { ...p, energy: { ...p.energy, current: Math.min(max, p.energy.current + amount) } }
 }
 
-/** Completing the pomodoro break: team recovers `breakRecoverPct` of max energy. */
-export function completeBreak(state: PlayerState, now: number, ctx: EngineContext = defaultContext()): PlayerState {
+/**
+ * Completing the pomodoro break: the team recovers `breakHealPct` of max energy (longer breaks heal more, up to
+ * what the session earned) and the break is recorded for the rhythm. Without `rest`: a 5-minute break ending `now`.
+ */
+export function completeBreak(state: PlayerState, now: number, ctx: EngineContext = defaultContext(), rest?: RestRecord): PlayerState {
+  const done = rest ?? { startedAt: now - BREAK_TIER_MINUTES[0] * MINUTE_MS, endedAt: now, minutes: BREAK_TIER_MINUTES[0] }
+  const pct = breakHealPct(state, done.minutes, ctx)
   const s = refreshEnergy(state, now, ctx)
   const pokemon = { ...s.pokemon }
   for (const uid of s.team) {
     const p = pokemon[uid]
-    if (p) pokemon[uid] = healMember(p, maxEnergyOf(p, ctx) * ctx.config.energy.breakRecoverPct, ctx)
+    if (p) pokemon[uid] = healMember(p, maxEnergyOf(p, ctx) * pct, ctx)
   }
-  return { ...s, pokemon }
+  const rhythm = s.rhythm ? { ...s.rhythm, rest: { startedAt: done.startedAt, endedAt: done.endedAt, minutes: done.minutes } } : undefined
+  return { ...s, pokemon, ...(rhythm ? { rhythm } : {}) }
 }
 
 export type GroupHealError = 'unknown_pokemon' | 'session_active' | 'already_full'

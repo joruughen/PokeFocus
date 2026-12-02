@@ -12,12 +12,13 @@
  */
 import { and, eq, ne, sql } from 'drizzle-orm'
 import webpush from 'web-push'
-import { defaultContext } from '../src/engine'
+import { breakCounts, defaultContext } from '../src/engine'
 import {
   MAX_PUSH_SUBSCRIPTIONS,
   PUSH_GRACE_MS,
   PUSH_MAX_AGE_MS,
   PUSH_TAG,
+  type BreakTimer,
   type GameDoc,
   type PushPayload,
   type PushSubscribeRequest,
@@ -142,6 +143,15 @@ export function sessionEndPayload(locale: PushLocale, claimWindowMinutes = defau
   return { type: 'session-end', title, body, tag: PUSH_TAG, url: '/' }
 }
 
+/** `rhythmMinutes`: time left to start the next session and keep the pomodoro rhythm; null = this break gives none. */
+export function breakEndPayload(locale: PushLocale, rhythmMinutes: number | null): PushPayload {
+  const [title, body] =
+    locale === 'es'
+      ? ['¡Descanso terminado!', rhythmMinutes === null ? 'Recoge la Energía de tu equipo.' : `Empieza otra sesión en ${rhythmMinutes} minutos para mantener el ritmo.`]
+      : ['Break over!', rhythmMinutes === null ? "Collect your team's Energy." : `Start another session within ${rhythmMinutes} minutes to keep your rhythm.`]
+  return { type: 'break-end', title, body, tag: PUSH_TAG, url: '/' }
+}
+
 export function testPayload(locale: PushLocale): PushPayload {
   const [title, body] =
     locale === 'es'
@@ -163,6 +173,13 @@ export function isDue(timer: SessionTimer | null | undefined, now: number): time
   )
 }
 
+/** The same rule for a break timer. */
+export function isBreakDue(b: BreakTimer | null | undefined, now: number): b is BreakTimer {
+  return !!b && typeof b.forSession === 'string' && typeof b.endsAt === 'number' && b.notified !== true && now >= b.endsAt + PUSH_GRACE_MS && b.endsAt > now - PUSH_MAX_AGE_MS
+}
+
+type PushKind = 'session-end' | 'break-end'
+
 // ---------------------------------------------------------------------------
 // Service
 // ---------------------------------------------------------------------------
@@ -175,7 +192,7 @@ export interface PushService {
   /** Removes the caller's own subscription for `endpoint` (no-op otherwise). */
   unsubscribe(userId: string, endpoint: string): Promise<void>
   sendToUser(userId: string, payload: PushPayload): Promise<SendResult>
-  /** Scheduler body: pushes every due session-end once. Returns how many sessions got a push. */
+  /** Scheduler body: pushes every due session end and break end once. Returns how many got a push. */
   runDue(): Promise<number>
 }
 
@@ -261,11 +278,11 @@ export function createPushService(opts: PushServiceOptions): PushService {
     return result
   }
 
-  /** Claim (user, session): only the winner sends. Retries only rows released after an all-transient failure. */
-  async function claim(userId: string, sessionId: string, now: number): Promise<boolean> {
+  /** Claim (user, session, kind): only the winner sends. Retries only rows released after an all-transient failure. */
+  async function claim(userId: string, sessionId: string, kind: PushKind, now: number): Promise<boolean> {
     const rows = await db
       .insert(pushSent)
-      .values({ userId, sessionId, kind: 'session-end', sentAt: new Date(now), attempts: 1 })
+      .values({ userId, sessionId, kind, sentAt: new Date(now), attempts: 1 })
       .onConflictDoUpdate({
         target: [pushSent.userId, pushSent.sessionId, pushSent.kind],
         set: { attempts: sql`${pushSent.attempts} + 1`, sentAt: new Date(now) },
@@ -275,57 +292,76 @@ export function createPushService(opts: PushServiceOptions): PushService {
     return rows.length > 0
   }
 
-  async function release(userId: string, sessionId: string) {
+  async function release(userId: string, sessionId: string, kind: PushKind) {
     await db
       .update(pushSent)
       .set({ sentAt: null })
-      .where(and(eq(pushSent.userId, userId), eq(pushSent.sessionId, sessionId), eq(pushSent.kind, 'session-end')))
+      .where(and(eq(pushSent.userId, userId), eq(pushSent.sessionId, sessionId), eq(pushSent.kind, kind)))
   }
 
-  async function runDue(): Promise<number> {
-    if (!enabled) return 0
-    const now = Math.floor(clock())
+  /** Users with a subscription whose timer under `key` ran out and was not announced or pushed yet (isDue / isBreakDue in SQL). */
+  async function candidates(key: 'timer' | 'breakTimer', idField: 'sessionId' | 'forSession', kind: PushKind, now: number) {
     const dueBefore = now - PUSH_GRACE_MS
     const staleBefore = now - PUSH_MAX_AGE_MS
-    // Same condition as isDue(), in SQL: users without subscriptions never get here.
-    const candidates = await db
+    const obj = sql`(${playerDocs.doc} -> ${sql.raw(`'${key}'`)})`
+    const paused = key === 'timer' ? sql`and (${obj} ->> 'pausedAt') is null` : sql``
+    return db
       .select({ userId: playerDocs.userId })
       .from(playerDocs)
       .where(
-        sql`jsonb_typeof(${playerDocs.doc} -> 'timer') = 'object'
-          and jsonb_typeof(${playerDocs.doc} #> '{timer,endsAt}') = 'number'
-          and (${playerDocs.doc} #>> '{timer,pausedAt}') is null
-          and coalesce(${playerDocs.doc} #>> '{timer,notified}', 'false') <> 'true'
-          and (${playerDocs.doc} #>> '{timer,endsAt}')::numeric::bigint <= ${dueBefore}
-          and (${playerDocs.doc} #>> '{timer,endsAt}')::numeric::bigint > ${staleBefore}
+        sql`jsonb_typeof(${obj}) = 'object'
+          and jsonb_typeof(${obj} -> 'endsAt') = 'number'
+          ${paused}
+          and coalesce(${obj} ->> 'notified', 'false') <> 'true'
+          and (${obj} ->> 'endsAt')::numeric::bigint <= ${dueBefore}
+          and (${obj} ->> 'endsAt')::numeric::bigint > ${staleBefore}
           and exists (select 1 from ${pushSubscriptions} where ${pushSubscriptions.userId} = ${playerDocs.userId})
           and not exists (
             select 1 from ${pushSent}
             where ${pushSent.userId} = ${playerDocs.userId}
-              and ${pushSent.sessionId} = ${playerDocs.doc} #>> '{timer,sessionId}'
-              and ${pushSent.kind} = 'session-end'
+              and ${pushSent.sessionId} = ${obj} ->> ${sql.raw(`'${idField}'`)}
+              and ${pushSent.kind} = ${kind}
               and (${pushSent.sentAt} is not null or ${pushSent.attempts} >= ${PUSH_MAX_ATTEMPTS})
           )`,
       )
       .limit(DUE_BATCH)
+  }
 
+  /** The push still due for the current doc of a user, or null (claimed, paused, collected or announced meanwhile). */
+  function duePush(doc: GameDoc, kind: PushKind, now: number): { sessionId: string; payload: PushPayload } | null {
+    if (kind === 'session-end') {
+      if (!isDue(doc.timer, now)) return null
+      return { sessionId: doc.timer.sessionId, payload: sessionEndPayload(localeOf(doc), claimWindowMinutes) }
+    }
+    const b = doc.breakTimer
+    if (!isBreakDue(b, now)) return null
+    const rhythm = doc.player && breakCounts(doc.player, b) ? defaultContext().config.rhythm.returnMinutes : null
+    return { sessionId: b.forSession, payload: breakEndPayload(localeOf(doc), rhythm) }
+  }
+
+  async function runKind(kind: PushKind): Promise<number> {
+    const rows =
+      kind === 'session-end' ? await candidates('timer', 'sessionId', kind, Math.floor(clock())) : await candidates('breakTimer', 'forSession', kind, Math.floor(clock()))
     let pushed = 0
-    for (const { userId } of candidates) {
+    for (const { userId } of rows) {
       try {
-        // Re-check on the current doc: it may have been claimed, paused or notified meanwhile.
         const [row] = await db.select({ doc: playerDocs.doc }).from(playerDocs).where(eq(playerDocs.userId, userId))
-        const timer = row?.doc.timer
         const t = clock()
-        if (!row || !isDue(timer, t)) continue
-        if (!(await claim(userId, timer.sessionId, t))) continue
-        const r = await sendToUser(userId, sessionEndPayload(localeOf(row.doc), claimWindowMinutes))
+        const due = row ? duePush(row.doc, kind, t) : null
+        if (!due || !(await claim(userId, due.sessionId, kind, t))) continue
+        const r = await sendToUser(userId, due.payload)
         if (r.sent > 0) pushed++
-        else if (r.removed === 0 && r.failed > 0 && r.failed === r.transient) await release(userId, timer.sessionId)
+        else if (r.removed === 0 && r.failed > 0 && r.failed === r.transient) await release(userId, due.sessionId, kind)
       } catch (e) {
-        console.error('[push] session-end push failed:', e instanceof Error ? e.message : 'unknown error')
+        console.error(`[push] ${kind} push failed:`, e instanceof Error ? e.message : 'unknown error')
       }
     }
     return pushed
+  }
+
+  async function runDue(): Promise<number> {
+    if (!enabled) return 0
+    return (await runKind('session-end')) + (await runKind('break-end'))
   }
 
   return { enabled, publicKey: enabled ? vapid!.publicKey : null, subscribe, unsubscribe, sendToUser, runDue }

@@ -9,6 +9,8 @@ import { usePlayer } from '../../store/selectors'
 /**
  * One quiet line of a Pokédex entry: how often the species is a wild Pokémon at the player's trainer level
  * (average, neutral conditions: see src/game/content/spawnOdds.ts), with a «?» that explains it in terms of waves.
+ * It shows for every species, seen or not (the name stays hidden, the odds do not), and when the species cannot be
+ * a wild (evolution only, switched off) the line says so instead of disappearing.
  */
 export function SpawnLine({ slug, trainerLevel }: { slug: string; trainerLevel: number }) {
   const { t, i18n } = useTranslation()
@@ -34,6 +36,9 @@ export function SpawnLine({ slug, trainerLevel }: { slug: string; trainerLevel: 
   } else if (spawn.kind === 'evolution') {
     text = t('dex.spawn.evolution')
     help = 'helpEvolution'
+  } else if (spawn.kind === 'disabled') {
+    text = t('dex.spawn.disabled')
+    help = 'helpDisabled'
   } else {
     text = spawn.fromLeague ? t('dex.spawn.legendaryFromLeague', { league: t(`league.names.${spawn.fromLeague}`), level: spawn.minLevel }) : t('dex.spawn.legendary', { level: spawn.minLevel })
     help = 'helpLegendary'

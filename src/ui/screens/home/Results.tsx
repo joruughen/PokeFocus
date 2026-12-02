@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import { defaultContext, pokemonView, waveSizeForRank, type LeagueId, type MemberResult, type ProgressEvent, type TypeSlug } from '../../../engine'
+import { defaultContext, isSpreadMove, pokemonView, studyCandyDue, waveSizeForRank, type LeagueId, type MemberResult, type ProgressEvent, type TypeSlug } from '../../../engine'
 import { BallIcon, Button, Panel, PixelIcon, ProgressBar, Sprite, Stage, StageTeam, toast, Tooltip, TypeBadge } from '../../components'
 import { hintAnchor, useHintEvent, useHintScreen } from '../../hints'
 import { cx } from '../../lib/cx'
@@ -31,7 +31,8 @@ function levelUpRewardsText(e: Extract<ProgressEvent, { type: 'trainerLevelUp' }
 
 /** What the session produced, and why. */
 export function Results() {
-  const cfg = useContent().config
+  const content = useContent()
+  const cfg = content.config
   useHintScreen('results')
   const { t, i18n } = useTranslation()
   const lng = i18n.language
@@ -80,7 +81,7 @@ export function Results() {
   for (const m of result.members) for (const u of m.techniques) techs.set(u.move, (techs.get(u.move) ?? 0) + u.count)
   for (const [move, count] of techs) {
     why.push(
-      <WhyChip key={`t-${move}`} tip={names.technique(move) || t('results.whyTechnique')}>
+      <WhyChip key={`t-${move}`} tip={names.technique(move) || (isSpreadMove(move, content) ? t('results.whySpread') : t('results.whyTechnique'))}>
         <PixelIcon name="bolt" size={16} className="text-volt-400" />
         <span>{names.move(move)}</span>
         <span className="font-num text-xl leading-none">×{count}</span>
@@ -100,6 +101,13 @@ export function Results() {
         <span>{t('results.late', { mult: fmtNum(cfg.session.lateClaimMultiplier, lng) })}</span>
       </WhyChip>,
     )
+  if (result.rhythm)
+    why.push(
+      <WhyChip key="rhythm" tip={t('results.whyRhythm', { pct: fmtPct(result.rhythm.bonus, lng) })}>
+        <PixelIcon name="bolt" size={16} className="text-volt-400" />
+        <span>{t('results.rhythm', { n: result.rhythm.steps, pct: fmtPct(result.rhythm.bonus, lng) })}</span>
+      </WhyChip>,
+    )
   if (result.valid && result.rewardFactor < 1)
     why.push(
       <WhyChip key="daily" tip={t('results.whyDaily')} tone="warn">
@@ -109,9 +117,9 @@ export function Results() {
     )
 
   const hasWaves = Boolean(player.encounter) && result.waves.length > 0
-  // A qualifying session that did not pay partner candies: the day's were already paid (see `studyCandyDue`).
+  // A qualifying session that did not pay partner candies: every line of the team is at today's cap.
   const sc = cfg.progression.studyCandy
-  const partnerDone = (sc.amount > 0 || sc.leaderBonus > 0) && result.valid && result.rewardFactor > 0 && result.minutes >= sc.minMinutes && !events.some((e) => e.type === 'studyCandy')
+  const partnerDone = studyCandyDue(result) && !events.some((e) => e.type === 'studyCandy')
 
   return (
     <div className="flex flex-col gap-8">
@@ -180,7 +188,9 @@ export function Results() {
               grants={events.flatMap((e) => (e.type === 'studyCandy' ? e.grants : []))}
               done={partnerDone}
               minMinutes={sc.minMinutes}
-              perDay={sc.perDay}
+              dailyCap={sc.dailyCap}
+              leaderAmount={sc.amount + sc.leaderBonus}
+              amount={sc.amount}
             />
             {events
               .filter((e) => e.type === 'trainerLevelUp' || e.type === 'leagueUp')

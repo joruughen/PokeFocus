@@ -165,6 +165,10 @@
     "shortEffect": {
       "en": "Has a chance to paralyze the target."
     },
+    "ailment": {
+      "status": "paralysis",
+      "chance": 0.1
+    },
     "flavorText": {
       "es": "Puñetazo eléctrico que puede paralizar al adversario.",
       "en": "The target is attacked with an electrified punch. This may also leave the target with paralysis."
@@ -241,6 +245,7 @@
     "shortEffect": {
       "en": "Requires a turn to charge before attacking."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Este movimiento no se puede usar, por lo que sería mejor olvidarlo, aunque eso implique que no se pueda recordar posteriormente.",
       "en": "This move can’t be used. It’s recommended that this move is forgotten. Once forgotten, this move can’t be remembered."
@@ -621,6 +626,10 @@
     "shortEffect": {
       "en": "Has a chance to paralyze the target."
     },
+    "ailment": {
+      "status": "paralysis",
+      "chance": 0.3
+    },
     "flavorText": {
       "es": "Salta sobre el objetivo con todo su peso y puede llegar a paralizarlo.",
       "en": "The user attacks by dropping onto the target with its full body weight. This may also leave the target with paralysis."
@@ -716,6 +725,7 @@
     "shortEffect": {
       "en": "Lowers the target’s Defense by one stage."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Agita la cola para bajar la Defensa del equipo rival.",
       "en": "The user wags its tail cutely, making opposing Pokémon less wary. This lowers their Defense stats."
@@ -735,6 +745,10 @@
     "shortEffect": {
       "en": "Has a chance to poison the target."
     },
+    "ailment": {
+      "status": "poison",
+      "chance": 0.3
+    },
     "flavorText": {
       "es": "Lanza un aguijón tóxico que puede envenenar al objetivo.",
       "en": "The user stabs the target with a poisonous stinger to inflict damage. This may also poison the target."
@@ -753,6 +767,10 @@
     "accuracy": 100,
     "shortEffect": {
       "en": "Hits twice in the same turn. Has a chance to poison the target."
+    },
+    "ailment": {
+      "status": "poison",
+      "chance": 0.2
     },
     "flavorText": {
       "es": "Este movimiento no se puede usar, por lo que sería mejor olvidarlo, aunque eso implique que no se pueda recordar posteriormente.",
@@ -792,6 +810,7 @@
     "shortEffect": {
       "en": "Lowers the target’s Defense by one stage."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Intimida a los rivales para bajar su Defensa.",
       "en": "The user gives opposing Pokémon an intimidating leer that lowers their Defense stats."
@@ -830,6 +849,7 @@
     "shortEffect": {
       "en": "Lowers the target’s Attack by one stage."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Dulce gruñido que reduce el Ataque del equipo rival.",
       "en": "The user growls in an endearing way, making opposing Pokémon less wary. This lowers their Attack stats."
@@ -867,6 +887,10 @@
     "accuracy": 55,
     "shortEffect": {
       "en": "Puts the target to sleep."
+    },
+    "ailment": {
+      "status": "sleep",
+      "chance": 0
     },
     "flavorText": {
       "es": "Cancioncilla que hace dormir profundamente al objetivo.",
@@ -944,6 +968,7 @@
     "shortEffect": {
       "en": "Has a chance to lower the target’s Special Defense by one stage."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Rocía a los enemigos con un ácido corrosivo. Puede bajar la Defensa Especial.",
       "en": "Opposing Pokémon are attacked with a spray of harsh acid. This may also lower their Sp. Def stats."
@@ -1058,6 +1083,7 @@
     "shortEffect": {
       "en": "Inflicts regular damage and can hit Dive users."
     },
+    "target": "all-other-pokemon",
     "flavorText": {
       "es": "Inunda el terreno de combate con una ola gigante.",
       "en": "The user attacks everything around it by swamping its surroundings with a giant wave."
@@ -1096,6 +1122,7 @@
     "shortEffect": {
       "en": "Has a chance to freeze the target."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Tormenta de hielo que puede llegar a congelar.",
       "en": "A howling blizzard is summoned to strike opposing Pokémon. This may also leave the opposing Pokémon frozen."
@@ -1400,6 +1427,7 @@
     "shortEffect": {
       "en": "Has an increased chance for a critical hit."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Corta con hojas afiladas. Un ataque que suele ser crítico.",
       "en": "Sharp-edged leaves are launched to slash at opposing Pokémon. This move has a heightened chance of landing a critical hit."
@@ -1438,6 +1466,10 @@
     "shortEffect": {
       "en": "Poisons the target."
     },
+    "ailment": {
+      "status": "poison",
+      "chance": 0
+    },
     "flavorText": {
       "es": "Polvo tóxico que envenena al objetivo.",
       "en": "The user scatters a cloud of poisonous dust that poisons the target."
@@ -1457,6 +1489,10 @@
     "shortEffect": {
       "en": "Paralyzes the target."
     },
+    "ailment": {
+      "status": "paralysis",
+      "chance": 0
+    },
     "flavorText": {
       "es": "Esparce polvo que paraliza al objetivo.",
       "en": "The user scatters a cloud of numbing powder that paralyzes the target."
@@ -1475,6 +1511,10 @@
     "accuracy": 75,
     "shortEffect": {
       "en": "Puts the target to sleep."
+    },
+    "ailment": {
+      "status": "sleep",
+      "chance": 0
     },
     "flavorText": {
       "es": "Esparce polvo que duerme al objetivo.",
@@ -1514,6 +1554,7 @@
     "shortEffect": {
       "en": "Lowers the target’s Speed by two stages."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Lanza seda a los rivales y reduce mucho su Velocidad.",
       "en": "The user blows silk from its mouth that binds opposing Pokémon and harshly lowers their Speed stats."
@@ -1571,6 +1612,10 @@
     "shortEffect": {
       "en": "Has a chance to paralyze the target."
     },
+    "ailment": {
+      "status": "paralysis",
+      "chance": 0.1
+    },
     "flavorText": {
       "es": "Ataque eléctrico que puede paralizar al objetivo.",
       "en": "The user attacks the target with a jolt of electricity. This may also leave the target with paralysis."
@@ -1589,6 +1634,10 @@
     "accuracy": 100,
     "shortEffect": {
       "en": "Has a chance to paralyze the target."
+    },
+    "ailment": {
+      "status": "paralysis",
+      "chance": 0.1
     },
     "flavorText": {
       "es": "Potente ataque eléctrico que puede paralizar al objetivo.",
@@ -1609,6 +1658,10 @@
     "shortEffect": {
       "en": "Paralyzes the target."
     },
+    "ailment": {
+      "status": "paralysis",
+      "chance": 0
+    },
     "flavorText": {
       "es": "Una ligera descarga que paraliza al objetivo si lo alcanza.",
       "en": "The user launches a weak jolt of electricity that paralyzes the target."
@@ -1627,6 +1680,10 @@
     "accuracy": 70,
     "shortEffect": {
       "en": "Has a chance to paralyze the target."
+    },
+    "ailment": {
+      "status": "paralysis",
+      "chance": 0.3
     },
     "flavorText": {
       "es": "Un poderoso rayo que daña al objetivo y puede paralizarlo.",
@@ -1666,6 +1723,7 @@
     "shortEffect": {
       "en": "Inflicts regular damage and can hit Dig users."
     },
+    "target": "all-other-pokemon",
     "flavorText": {
       "es": "Un terremoto que afecta a todos los Pokémon que estén a su alrededor.",
       "en": "The user sets off an earthquake that strikes every Pokémon around it."
@@ -1723,6 +1781,10 @@
     "shortEffect": {
       "en": "Badly poisons the target, inflicting more damage every turn."
     },
+    "ailment": {
+      "status": "toxic",
+      "chance": 0
+    },
     "flavorText": {
       "es": "Envenena gravemente al objetivo y causa un daño mayor en cada turno.",
       "en": "A move that leaves the target badly poisoned. Its poison damage worsens every turn."
@@ -1779,6 +1841,10 @@
     "accuracy": 60,
     "shortEffect": {
       "en": "Puts the target to sleep."
+    },
+    "ailment": {
+      "status": "sleep",
+      "chance": 0
     },
     "flavorText": {
       "es": "Ataque hipnótico que hace dormir profundamente al objetivo.",
@@ -2255,6 +2321,7 @@
     "shortEffect": {
       "en": "User faints."
     },
+    "target": "all-other-pokemon",
     "flavorText": {
       "es": "El atacante explota y hiere a todos a su alrededor. El usuario se debilita de inmediato.",
       "en": "The user attacks everything around it by causing an explosion. The user faints upon using this move."
@@ -2293,6 +2360,10 @@
     "shortEffect": {
       "en": "Has a chance to paralyze the target."
     },
+    "ailment": {
+      "status": "paralysis",
+      "chance": 0.3
+    },
     "flavorText": {
       "es": "Una lengua ataca al objetivo. Puede causar parálisis.",
       "en": "The user licks the target with a long tongue to inflict damage. This may also leave the target with paralysis."
@@ -2312,6 +2383,10 @@
     "shortEffect": {
       "en": "Has a chance to poison the target."
     },
+    "ailment": {
+      "status": "poison",
+      "chance": 0.4
+    },
     "flavorText": {
       "es": "Lanza un ataque con gases tóxicos que pueden llegar a envenenar.",
       "en": "The target is attacked with a discharge of filthy gases. This may also poison the target."
@@ -2330,6 +2405,10 @@
     "accuracy": 100,
     "shortEffect": {
       "en": "Has a chance to poison the target."
+    },
+    "ailment": {
+      "status": "poison",
+      "chance": 0.3
     },
     "flavorText": {
       "es": "Arroja residuos al objetivo. Puede llegar a envenenar.",
@@ -2426,6 +2505,7 @@
     "shortEffect": {
       "en": "Never misses."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Lanza rayos en forma de estrella que no fallan nunca.",
       "en": "Star-shaped rays are shot at opposing Pokémon. This attack never misses."
@@ -2578,6 +2658,10 @@
     "shortEffect": {
       "en": "Paralyzes the target."
     },
+    "ailment": {
+      "status": "paralysis",
+      "chance": 0
+    },
     "flavorText": {
       "es": "Intimida y asusta al objetivo con la mirada para dejarlo paralizado.",
       "en": "The user intimidates the target with the pattern on its belly to cause paralysis."
@@ -2616,6 +2700,11 @@
     "shortEffect": {
       "en": "Poisons the target."
     },
+    "ailment": {
+      "status": "poison",
+      "chance": 0
+    },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Lanza una nube de gas tóxico al objetivo. Produce envenenamiento.",
       "en": "A cloud of poison gas is sprayed in the faces of opposing Pokémon, poisoning those it hits."
@@ -2672,6 +2761,10 @@
     "accuracy": 75,
     "shortEffect": {
       "en": "Puts the target to sleep."
+    },
+    "ailment": {
+      "status": "sleep",
+      "chance": 0
     },
     "flavorText": {
       "es": "Intimida al objetivo con una cara que asusta y le da un beso que lo deja dormido.",
@@ -2730,6 +2823,7 @@
     "shortEffect": {
       "en": "Has a chance to lower the target’s Speed by one stage."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Este movimiento no se puede usar, por lo que sería mejor olvidarlo, aunque eso implique que no se pueda recordar posteriormente.",
       "en": "This move can’t be used. It’s recommended that this move is forgotten. Once forgotten, this move can’t be remembered."
@@ -2767,6 +2861,10 @@
     "accuracy": 100,
     "shortEffect": {
       "en": "Puts the target to sleep."
+    },
+    "ailment": {
+      "status": "sleep",
+      "chance": 0
     },
     "flavorText": {
       "es": "Esparce esporas que inducen al sueño.",
@@ -2863,6 +2961,7 @@
     "shortEffect": {
       "en": "User faints."
     },
+    "target": "all-other-pokemon",
     "flavorText": {
       "es": "El atacante causa una grandísima explosión y hiere a todos a su alrededor. El usuario se debilita de inmediato.",
       "en": "The user attacks everything around it by causing a tremendous explosion. The user faints upon using this move."
@@ -2939,6 +3038,7 @@
     "shortEffect": {
       "en": "Has a chance to make the target flinch."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Lanza grandes pedruscos. Puede amedrentar al objetivo.",
       "en": "Large boulders are hurled at opposing Pokémon to inflict damage. This may also make the opposing Pokémon flinch."
@@ -3281,6 +3381,7 @@
     "shortEffect": {
       "en": "Has a chance to freeze the target."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Lanza nieve que puede llegar a congelar.",
       "en": "The user attacks with a chilling gust of powdery snow. This may also leave opposing Pokémon frozen."
@@ -3395,6 +3496,10 @@
     "shortEffect": {
       "en": "Has a chance to poison the target."
     },
+    "ailment": {
+      "status": "poison",
+      "chance": 0.3
+    },
     "flavorText": {
       "es": "Arroja residuos al objetivo. Puede llegar a envenenar.",
       "en": "The user hurls unsanitary sludge at the target to inflict damage. This may also poison the target."
@@ -3470,6 +3575,10 @@
     "accuracy": 50,
     "shortEffect": {
       "en": "Has a chance to paralyze the target."
+    },
+    "ailment": {
+      "status": "paralysis",
+      "chance": 1
     },
     "flavorText": {
       "es": "Dispara una descarga eléctrica que causa daño y parálisis.",
@@ -3547,6 +3656,7 @@
     "shortEffect": {
       "en": "Has a chance to lower the target’s Speed by one stage."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Ataque con aire helado que baja la Velocidad de los rivales.",
       "en": "The user attacks with a gust of chilled air. This also lowers opposing Pokémon's Speed stats."
@@ -3774,6 +3884,10 @@
     "accuracy": 100,
     "shortEffect": {
       "en": "Has a chance to paralyze the target."
+    },
+    "ailment": {
+      "status": "paralysis",
+      "chance": 0.3
     },
     "flavorText": {
       "es": "Ataque eléctrico que puede llegar a paralizar.",
@@ -4003,6 +4117,7 @@
     "shortEffect": {
       "en": "Power varies randomly from 10 to 150."
     },
+    "target": "all-other-pokemon",
     "flavorText": {
       "es": "Este movimiento no se puede usar, por lo que sería mejor olvidarlo, aunque eso implique que no se pueda recordar posteriormente.",
       "en": "This move can’t be used. It’s recommended that this move is forgotten. Once forgotten, this move can’t be remembered."
@@ -4059,6 +4174,10 @@
     "accuracy": 100,
     "shortEffect": {
       "en": "Has a chance to paralyze the target."
+    },
+    "ailment": {
+      "status": "paralysis",
+      "chance": 0.3
     },
     "flavorText": {
       "es": "Poderosa ráfaga de aliento que golpea al objetivo y puede paralizarlo.",
@@ -4155,6 +4274,7 @@
     "shortEffect": {
       "en": "Lowers the target’s evasion by one stage."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Un dulce aroma engatusa al objetivo, por lo que se reduce mucho su Evasión.",
       "en": "The user releases a scent that harshly lowers opposing Pokémon's evasiveness."
@@ -4326,6 +4446,7 @@
     "shortEffect": {
       "en": "Has a chance to make the target flinch."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Crea un violento tornado para hacer trizas al objetivo. Puede amedrentarlo.",
       "en": "The user whips up a vicious tornado to tear at opposing Pokémon. This may also make them flinch."
@@ -4649,6 +4770,7 @@
     "shortEffect": {
       "en": "Has a chance to burn the target."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Provoca un viento abrasador que puede quemar al objetivo.",
       "en": "The user attacks by exhaling hot breath on opposing Pokémon. This may also leave them with a burn."
@@ -5333,6 +5455,7 @@
     "shortEffect": {
       "en": "Confuses the target."
     },
+    "target": "all-other-pokemon",
     "flavorText": {
       "es": "Danza histérica que confunde a los Pokémon que están alrededor del usuario.",
       "en": "The user performs a wobbly dance that confuses every Pokémon around it."
@@ -5428,6 +5551,7 @@
     "shortEffect": {
       "en": "Inflicts regular damage with no additional effect."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Grito desgarrador que inflige daño al objetivo.",
       "en": "The user attacks by letting loose a horribly loud, resounding cry."
@@ -5446,6 +5570,10 @@
     "accuracy": 100,
     "shortEffect": {
       "en": "Has a chance to badly poison the target."
+    },
+    "ailment": {
+      "status": "toxic",
+      "chance": 0.5
     },
     "flavorText": {
       "es": "Colmillos tóxicos que pueden envenenar gravemente al objetivo.",
@@ -5618,6 +5746,7 @@
     "shortEffect": {
       "en": "Has an increased chance for a critical hit."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Viento cortante que azota. Suele ser un golpe crítico.",
       "en": "The user launches razor-like wind to slash opposing Pokémon. This move has a heightened chance of landing a critical hit."
@@ -5732,6 +5861,10 @@
     "shortEffect": {
       "en": "Puts the target to sleep."
     },
+    "ailment": {
+      "status": "sleep",
+      "chance": 0
+    },
     "flavorText": {
       "es": "Este movimiento no se puede usar, por lo que sería mejor olvidarlo, aunque eso implique que no se pueda recordar posteriormente.",
       "en": "This move can’t be used. It’s recommended that this move is forgotten. Once forgotten, this move can’t be remembered."
@@ -5789,6 +5922,7 @@
     "shortEffect": {
       "en": "Inflicts more damage when the user has more HP remaining, with a maximum of 150 power."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Chorro de agua. Cuantos menos PS tenga el usuario, menos dañino será.",
       "en": "The user spouts water to damage opposing Pokémon. The lower the user's HP, the lower the move's power."
@@ -5922,6 +6056,7 @@
     "shortEffect": {
       "en": "Has a chance to lower the target’s accuracy by one stage."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Ataque con agua lodosa que puede bajar la Precisión del equipo rival.",
       "en": "The user attacks by shooting muddy water at opposing Pokémon. This may also lower their accuracy."
@@ -6112,6 +6247,10 @@
     "shortEffect": {
       "en": "User bounces high into the air, dodging all attacks, and hits next turn."
     },
+    "ailment": {
+      "status": "paralysis",
+      "chance": 0.3
+    },
     "flavorText": {
       "es": "El usuario bota en el primer turno y golpea al objetivo en el segundo y puede llegar a paralizarlo.",
       "en": "The user bounces up high on the first turn, then drops onto the target on the next turn. This may also leave the target with paralysis."
@@ -6150,6 +6289,10 @@
     "shortEffect": {
       "en": "Has an increased chance for a critical hit and a chance to poison the target."
     },
+    "ailment": {
+      "status": "poison",
+      "chance": 0.1
+    },
     "flavorText": {
       "es": "Puede envenenar y dar un golpe crítico.",
       "en": "The user hits the target with its tail. This move has a heightened chance of landing a critical hit and may also poison the target."
@@ -6187,6 +6330,10 @@
     "accuracy": 100,
     "shortEffect": {
       "en": "User takes 1/3 the damage inflicted in recoil. Has a chance to paralyze the target."
+    },
+    "ailment": {
+      "status": "paralysis",
+      "chance": 0.1
     },
     "flavorText": {
       "es": "Quien lo usa electrifica su cuerpo para luego atacar. Se hiere mucho a sí mismo, pero puede paralizar al objetivo.",
@@ -7119,6 +7266,10 @@
     "shortEffect": {
       "en": "Has a chance to poison the target."
     },
+    "ailment": {
+      "status": "poison",
+      "chance": 0.3
+    },
     "flavorText": {
       "es": "Pincha al objetivo con un tentáculo o brazo envenenado. Puede llegar a envenenar al objetivo.",
       "en": "The target is stabbed with a tentacle, an arm, or the like steeped in poison. This may also poison the target."
@@ -7575,6 +7726,10 @@
     "shortEffect": {
       "en": "Has a chance to paralyze the target and a chance to make the target flinch."
     },
+    "ailment": {
+      "status": "paralysis",
+      "chance": 0.1
+    },
     "flavorText": {
       "es": "El usuario muerde al objetivo con colmillos electrificados y puede hacer que se amedrente o se paralice.",
       "en": "The user bites with electrified fangs. This may also make the target flinch or leave it with paralysis."
@@ -7822,6 +7977,11 @@
     "shortEffect": {
       "en": "Has a chance to paralyze the target."
     },
+    "ailment": {
+      "status": "paralysis",
+      "chance": 0.3
+    },
+    "target": "all-other-pokemon",
     "flavorText": {
       "es": "Una deslumbradora onda eléctrica afecta a los Pokémon que hay combatiendo alrededor. Puede paralizar.",
       "en": "The user strikes everything around it by letting loose a flare of electricity. This may also leave those hit by the attack with paralysis."
@@ -7841,6 +8001,7 @@
     "shortEffect": {
       "en": "Has a chance to burn the target."
     },
+    "target": "all-other-pokemon",
     "flavorText": {
       "es": "Un infierno de llamas daña a los Pokémon adyacentes en combate. Puede quemar.",
       "en": "The user torches everything around it in an inferno of scarlet flames. This may also leave those it hits with a burn."
@@ -7898,6 +8059,10 @@
     "shortEffect": {
       "en": "Has an increased chance for a critical hit and a chance to poison the target."
     },
+    "ailment": {
+      "status": "poison",
+      "chance": 0.1
+    },
     "flavorText": {
       "es": "Tajo que puede envenenar al objetivo. Suele ser crítico.",
       "en": "A slashing attack with a poisonous blade that may also poison the target. This move has a heightened chance of landing a critical hit."
@@ -7916,6 +8081,10 @@
     "accuracy": 80,
     "shortEffect": {
       "en": "Has a chance to poison the target."
+    },
+    "ailment": {
+      "status": "poison",
+      "chance": 0.3
     },
     "flavorText": {
       "es": "Lanza contra el objetivo basura asquerosa y puede envenenarlo.",
@@ -7993,6 +8162,7 @@
     "shortEffect": {
       "en": "Lowers the target’s Special Attack by two stages if it’s the opposite gender."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Este movimiento no se puede usar, por lo que sería mejor olvidarlo, aunque eso implique que no se pueda recordar posteriormente.",
       "en": "This move can’t be used. It’s recommended that this move is forgotten. Once forgotten, this move can’t be remembered."
@@ -8430,6 +8600,11 @@
     "shortEffect": {
       "en": "Has a chance to poison the target."
     },
+    "ailment": {
+      "status": "poison",
+      "chance": 0.1
+    },
+    "target": "all-other-pokemon",
     "flavorText": {
       "es": "Una onda tóxica que daña a los Pokémon de alrededor. Puede envenenar.",
       "en": "The user strikes everything around it by swamping the area with a giant sludge wave. This may also poison those it hits."
@@ -8487,6 +8662,7 @@
     "shortEffect": {
       "en": "Hits any Pokémon that shares a type with the user."
     },
+    "target": "all-other-pokemon",
     "flavorText": {
       "es": "Este movimiento no se puede usar, por lo que sería mejor olvidarlo, aunque eso implique que no se pueda recordar posteriormente.",
       "en": "This move can’t be used. It’s recommended that this move is forgotten. Once forgotten, this move can’t be remembered."
@@ -9152,6 +9328,7 @@
     "shortEffect": {
       "en": "Has a chance to lower the target’s Speed by one stage."
     },
+    "target": "all-other-pokemon",
     "flavorText": {
       "es": "Sacudida sísmica que afecta a los demás Pokémon adyacentes y también reduce su Velocidad.",
       "en": "The user strikes everything around it by stomping down on the ground. This lowers the Speed stats of those hit."
@@ -9228,6 +9405,7 @@
     "shortEffect": {
       "en": "Lowers the target’s Speed by one stage."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Atrapa y ataca a los objetivos con una telaraña eléctrica. También reduce su Velocidad.",
       "en": "The user captures opposing Pokémon in an electric net to inflict damage. This also lowers their Speed stats."
@@ -9437,6 +9615,7 @@
     "shortEffect": {
       "en": "Has a chance to lower the target’s Special Attack by one stage."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Chillido desagradable que baja el Ataque Especial del rival.",
       "en": "The user yells as if it's ranting about something, which lowers the Sp. Atk stats of opposing Pokémon."
@@ -9532,6 +9711,7 @@
     "shortEffect": {
       "en": "Inflicts regular damage."
     },
+    "target": "all-other-pokemon",
     "flavorText": {
       "es": "El usuario desata un intenso vendaval de pétalos que daña a los Pokémon a su alrededor.",
       "en": "The user stirs up a violent petal blizzard and damages everything around it."
@@ -9570,6 +9750,7 @@
     "shortEffect": {
       "en": "Never misses."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Obnubila a los oponentes con su fascinante voz y les provoca daños emocionales. Siempre acierta al objetivo.",
       "en": "Letting out a charming cry, the user does emotional damage to opposing Pokémon. This attack never misses."
@@ -9741,6 +9922,7 @@
     "shortEffect": {
       "en": "Lowers the target’s Attack, Special Attack, and Speed by one stage if it is poisoned."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Impregna a su objetivo con un líquido venenoso que disminuye el Ataque, el Ataque Especial y la Velocidad. Solo afecta a Pokémon ya envenenados.",
       "en": "Opposing Pokémon are drenched in an odd poisonous liquid. This lowers the Attack, Sp. Atk, and Speed stats of a poisoned target."
@@ -9798,6 +9980,7 @@
     "shortEffect": {
       "en": "Inflicts regular damage with no additional effect."
     },
+    "target": "all-opponents",
     "flavorText": {
       "es": "Inflige daño a los oponentes con una potente luz.",
       "en": "The user damages opposing Pokémon by emitting a powerful flash."
@@ -9835,6 +10018,10 @@
     "accuracy": 100,
     "shortEffect": {
       "en": "Has a chance to paralyze the target."
+    },
+    "ailment": {
+      "status": "paralysis",
+      "chance": 1
     },
     "flavorText": {
       "es": "Quien lo usa frota sus mofletes cargados de electricidad contra el objetivo y consigue paralizarlo.",
@@ -10083,6 +10270,7 @@
     "shortEffect": {
       "en": "Inflicts regular damage with no additional effect."
     },
+    "target": "all-other-pokemon",
     "flavorText": {
       "es": "Hace pivotar su cuerpo para causar daño a su alrededor.",
       "en": "The user swings its body around violently to inflict damage on everything in its vicinity."

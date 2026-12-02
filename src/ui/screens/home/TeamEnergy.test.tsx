@@ -61,6 +61,20 @@ describe('HittersRow', () => {
     expect(html).not.toMatch(/\+\d/)
   })
 
+  it('splits a hitter by attack type, with a mark for hits on every wild', async () => {
+    await i18n.changeLanguage('es')
+    const html = renderToStaticMarkup(
+      <HittersRow hitters={[{ uid: 'u0', slug: 'charmander', hits: 9, types: [{ type: 'fire', hits: 6, spread: true }, { type: 'normal', hits: 3, spread: false }] }]} />,
+    )
+    expect(html).toContain('×6')
+    expect(html).toContain('×3')
+    expect(html).not.toContain('×9')
+    expect(html).toContain('bg-type-fire')
+    expect(html).toContain('bg-type-normal')
+    expect(html).toContain('golpe a todos')
+    expect(html).toContain('Fuego ×6')
+  })
+
   it('renders nothing without hitters', () => {
     expect(renderToStaticMarkup(<HittersRow hitters={[]} />)).toBe('')
   })

@@ -5,6 +5,8 @@ import {
   BALL_ORDER,
   ballCounterTarget,
   canAttack,
+  chargeBlock,
+  chargesForWave,
   damageTokens,
   effectiveHits,
   encounterModifiers,
@@ -13,16 +15,21 @@ import {
   isManualWave,
   lockWaveDamage,
   previewAssignment,
+  spreadEntries,
+  tokenAttack,
   wastedDamage,
   studyBallMaxLevelFor,
   pokemonView,
+  poisonLossNext,
   catchBreakdown,
   wildCatchChance,
   type Charge,
   type CounterResult,
   type DamageToken,
   type PokemonView,
+  type SpreadEntry,
   type ThrowBall,
+  type TypeSlug,
   type ThrowOutcome,
   type Wave,
   type WildPokemon,
@@ -31,7 +38,7 @@ import {
 import { CatchTip } from './CatchTip'
 import { usableBall } from './ballChoice'
 import { clearThrowFx, loadThrowFx, saveThrowFx, throwTimeline, type ThrowFx } from './throwFx'
-import { ArtIcon, BallIcon, Button, HelpDot, IvQuality, Panel, PixelIcon, Platform, PokemonCard, ProgressBar, Sprite, Stage, StudyBallIcon, toast, Tooltip, TypeBadge } from '../../components'
+import { ArtIcon, BallIcon, Button, HelpDot, IvQuality, Panel, PixelIcon, Platform, PokemonCard, ProgressBar, Sprite, Stage, StudyBallIcon, toast, Tooltip, TYPE_BG, TypeBadge } from '../../components'
 import { emitHintEvent, hintAnchor, useHintEvent, useHintScreen, useHints } from '../../hints'
 import { cx } from '../../lib/cx'
 import { errorText } from '../../lib/errors'
@@ -101,7 +108,7 @@ export function Waves() {
    */
   const [frozenCard, setFrozenCard] = useState<PokemonView | null>(null)
   const [targeting, setTargeting] = useState<Charge | null>(null)
-  /** Damage token picked in the tray (member uid): the next wild tapped receives it. */
+  /** Damage token picked in the tray (`DamageToken.key`: member and attack type): the next wild tapped receives it. */
   const [picked, setPicked] = useState<string | null>(null)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
@@ -118,7 +125,11 @@ export function Waves() {
     if (wave.wilds.some((w) => w.isShiny)) sfxLater('shinyAppear', 500 + wave.wilds.length * 160)
   }, [enc.currentWave, enc.sessionId])
 
-  useHintEvent('charges', enc.charges.length > 0)
+  // Charges belong to the wave of the 25-min block in which they fired: only this wave's are shown and usable.
+  const waveCharges = useMemo(() => chargesForWave(enc), [enc])
+  // Spread hits of this wave (GDD §7.1): informational, they land when that member's token of the type attacks.
+  const spreads = useMemo(() => spreadEntries(wave), [wave])
+  useHintEvent('charges', waveCharges.length > 0)
   useHintEvent('shiny', wave.wilds.some((w) => w.isShiny && w.outcome === 'pending'))
   useHintEvent('ivReveal', mods.revealWildIvs)
   // The Study Ball hint quotes the current level limit.
@@ -135,6 +146,7 @@ export function Waves() {
       const i = player.team.indexOf(uid)
       return i < 0 ? 99 : i
     }
+    // Team order; a member's tokens (one per attack type) stay together, in order of appearance.
     return damageTokens(wave)
       .filter((tk) => player.pokemon[tk.uid])
       .sort((a, b) => order(a.uid) - order(b.uid))
@@ -142,12 +154,12 @@ export function Waves() {
   // (a manual wave is not changed by a throw: nobody attacks unless the player sent them; an automatic one attacks with everyone)
   const atThrow = useMemo(() => (manual ? wave : lockWaveDamage(wave, ctx, (uid) => canAttack(player, uid))), [wave, player, manual])
   // Only a token that has not attacked yet, of a member with Energy, can be picked (attacks are irreversible).
-  const pickedToken = editable ? (tokens.find((tk) => tk.uid === picked && tk.assigned === null && canAttack(player, tk.uid)) ?? null) : null
+  const pickedToken = editable ? (tokens.find((tk) => tk.key === picked && tk.assigned === null && canAttack(player, tk.uid)) ?? null) : null
   const previews = useMemo(
-    () => (pickedToken ? wave.wilds.map((_, i) => previewAssignment(wave, pickedToken.uid, i).wilds[i] ?? null) : null),
-    [wave, pickedToken],
+    () => (pickedToken ? wave.wilds.map((_, i) => previewAssignment(wave, pickedToken.key, i, ctx).wilds[i] ?? null) : null),
+    [wave, pickedToken, ctx],
   )
-  const effHits = useMemo(() => effectiveHits(wave), [wave])
+  const effHits = useMemo(() => effectiveHits(wave, ctx), [wave, ctx])
   useHintEvent('damageTokens', editable && tokens.length > 0)
   useEffect(() => {
     if (!picked) return
@@ -298,9 +310,11 @@ export function Waves() {
 
   const onTarget = async (i: number) => {
     if (!targeting || busy) return
-    // A sleep/paralysis charge on a wild that already has a status would be wasted (the server refuses it).
-    if (targeting.kind === 'status' && wave.wilds[i]?.status) {
-      toast.add({ title: errorText('already_has_status', 'charge'), type: 'danger' })
+    // A status charge on a wild that already has a status, or that is immune to it, would be wasted (the server refuses it).
+    const target = wave.wilds[i]
+    const blocked = targeting.kind === 'status' && target ? chargeBlock(player, targeting, target, ctx) : null
+    if (blocked) {
+      toast.add({ title: errorText(blocked === 'has_status' ? 'already_has_status' : `status_immune_${blocked}`, 'charge'), type: 'danger' })
       return
     }
     const ref = { waveIndex: enc.currentWave, wildIndex: i }
@@ -309,18 +323,29 @@ export function Waves() {
     const err = charge.kind === 'status' ? await applyStatus(charge.id, ref) : await reroll(charge.id, ref)
     if (err) toast.add({ title: errorText(err, 'charge'), type: 'danger' })
   }
-  /** Show the counterattack an attack drew (read back from the saved wave). */
-  const showAttack = (uids: string[], energyBy: Record<string, number>) => {
+  /** Show the counterattack an attack drew (read back from the saved wave). `keys` = the tokens that attacked. */
+  const showAttack = (keys: string[], energyBy: Record<string, number>) => {
     const w = useGame.getState().player?.encounter?.waves[enc.currentWave]
-    const last = [...uids].reverse().map((u) => w?.attacks?.[u]).find((a) => a?.counter)
+    const last = [...keys].reverse().map((k) => w?.attacks?.[k]).find((a) => a?.counter)
     if (last?.counter) {
       const c = last.counter
       setCounterFx({ key: Date.now(), counter: c, energyBefore: energyBy[c.targetUid] ?? 0, source: 'attack' })
       sfx(c.missed ? 'counterMiss' : 'counterHit')
       if (!c.missed && c.energyAfter <= 0) sfxLater('exhausted', 450)
     }
-    const slept = uids.map((u) => w?.attacks?.[u]).find((a) => a?.skipped)
-    if (slept && !last) toast.add({ title: t(slept.skipped === 'asleep' ? 'damage.noCounterAsleep' : 'damage.noCounterParalyzed') })
+    const attacks = keys.map((k) => w?.attacks?.[k])
+    const slept = attacks.find((a) => a?.skipped)
+    if (slept) toast.add({ title: t(slept.skipped === 'asleep' ? 'damage.noCounterAsleep' : 'damage.noCounterParalyzed') })
+    // Poison-type hits that poisoned a wild (the status shows on its card; say it once).
+    for (const slot of new Set(attacks.flatMap((a) => a?.poisoned ?? []))) {
+      const wild = w?.wilds[slot]
+      if (wild) toast.add({ title: t(wild.status === 'toxic' ? 'damage.badlyPoisoned' : 'damage.poisoned', { wild: names.species(wild.speciesSlug) }), type: 'info' })
+    }
+    // A token with spread hits damaged every wild of the wave: say it once per attack.
+    for (const k of keys) {
+      const sp = spreads.find((e) => e.key === k)
+      if (sp && w?.attacks?.[k]?.spread) toast.add({ title: t('damage.spreadLanded', { name: names.pokemon(player.pokemon[sp.uid]), move: names.move(sp.move) }), type: 'info' })
+    }
     emitHintEvent('counter.attack')
   }
   const onAssign = async (i: number) => {
@@ -329,14 +354,14 @@ export function Waves() {
     setPicked(null)
     setSelected(i)
     const energyBy = Object.fromEntries(player.team.map((u) => [u, player.pokemon[u]?.energy.current ?? 0]))
-    const err = await assignDamage(enc.currentWave, tk.uid, i)
+    const err = await assignDamage(enc.currentWave, tk.uid, tk.type, i)
     if (err) return void toast.add({ title: damageErrorText(err), type: 'danger' })
-    showAttack([tk.uid], energyBy)
+    showAttack([tk.key], energyBy)
   }
   const onAutoAssign = async () => {
     setPicked(null)
     const energyBy = Object.fromEntries(player.team.map((u) => [u, player.pokemon[u]?.energy.current ?? 0]))
-    const left = tokens.filter((tk) => tk.assigned === null).map((tk) => tk.uid)
+    const left = tokens.filter((tk) => tk.assigned === null).map((tk) => tk.key)
     const err = await autoAssignDamage(enc.currentWave)
     if (err) return void toast.add({ title: damageErrorText(err), type: 'danger' })
     showAttack(left, energyBy)
@@ -430,21 +455,21 @@ export function Waves() {
           tokens={tokens}
           wave={wave}
           editable={editable}
-          picked={pickedToken?.uid ?? null}
+          picked={pickedToken?.key ?? null}
           selectedWild={sel && sel.outcome === 'pending' ? sel : null}
           disabled={busy || Boolean(anim)}
-          onPick={(uid) => {
+          onPick={(key) => {
             setTargeting(null)
-            setPicked(picked === uid ? null : uid)
+            setPicked(picked === key ? null : key)
           }}
           onAuto={() => void onAutoAssign()}
         />
       )}
 
-      {enc.charges.length > 0 && (
+      {(waveCharges.length > 0 || spreads.length > 0) && (
         <Panel variant="frame" title={t('waves.charges.title')} help="waves.charges" headingLevel={3} {...hintAnchor('waves.charges')}>
           <ul className="flex flex-wrap gap-3">
-            {enc.charges.map((c) => (
+            {waveCharges.map((c) => (
               <li key={c.id}>
                 <ChargeChip charge={c} player={player} selected={targeting?.id === c.id} disabled={busy} onToggle={() => {
                   setPicked(null)
@@ -452,8 +477,14 @@ export function Waves() {
                 }} />
               </li>
             ))}
+            {spreads.map((e) => (
+              <li key={`${e.uid}-${e.move}`}>
+                <SpreadChip entry={e} />
+              </li>
+            ))}
           </ul>
-          <p className="mt-3 text-sm text-mist-300">{targeting ? t('waves.charges.pick') : t('waves.charges.note')}</p>
+          {waveCharges.length > 0 && <p className="mt-3 text-sm text-mist-300">{targeting ? t('waves.charges.pick') : t('waves.charges.note')}</p>}
+          {spreads.length > 0 && <p className={cx('text-sm text-mist-300', waveCharges.length > 0 ? 'mt-1.5' : 'mt-3')}>{t(manual ? 'waves.spread.note' : 'waves.spread.noteAuto')}</p>}
         </Panel>
       )}
 
@@ -554,17 +585,44 @@ export function Waves() {
   )
 }
 
-/** Team members whose hits weakened wild `index` (effective hits of the wave), most hits first. */
-function hittersOf(hits: Wave['hits'], index: number): { uid: string; slug: string; shiny?: boolean; hits: number }[] {
+/** One member's hits on a wild, per attack type (`spread`: some came from a hit on every wild). */
+export interface Hitter {
+  uid: string
+  slug: string
+  shiny?: boolean
+  /** Shown count of all its hits on this wild. */
+  hits: number
+  /** Per attack type (the damage tokens), most hits first. Absent = one count only (older waves). */
+  types?: { type: TypeSlug; hits: number; spread: boolean }[]
+}
+
+/** Team members whose hits weakened wild `index` (effective hits of the wave), most hits first, split by attack type like their tokens. */
+function hittersOf(hits: Wave['hits'], index: number): Hitter[] {
   if (!hits) return []
   const player = useGame.getState().player
-  const by = new Map<string, number>()
-  for (const h of hits) if (h.target === index) by.set(h.uid, (by.get(h.uid) ?? 0) + Math.max(1, Math.round(h.units)))
+  const by = new Map<string, { hits: number; types: Map<TypeSlug, { hits: number; spread: boolean }> }>()
+  for (const h of hits) {
+    if (h.target !== index) continue
+    const n = Math.max(1, Math.round(h.units))
+    const m = by.get(h.uid) ?? { hits: 0, types: new Map() }
+    m.hits += n
+    const ty = m.types.get(h.type) ?? { hits: 0, spread: false }
+    ty.hits += n
+    ty.spread ||= Boolean(h.spread)
+    m.types.set(h.type, ty)
+    by.set(h.uid, m)
+  }
   return [...by.entries()]
-    .map(([uid, n]) => {
+    .map(([uid, m]): Hitter => {
       const p = player?.pokemon[uid]
       const look = player && p ? lookOfMon(player, p) : null
-      return { uid, slug: look?.slug ?? '', shiny: look?.shiny, hits: n }
+      return {
+        uid,
+        slug: look?.slug ?? '',
+        shiny: look?.shiny,
+        hits: m.hits,
+        types: [...m.types.entries()].map(([type, x]) => ({ type, ...x })).sort((a, b) => b.hits - a.hits),
+      }
     })
     .filter((h) => h.slug)
     .sort((a, b) => b.hits - a.hits)
@@ -575,7 +633,11 @@ function damageErrorText(code: string): string {
   return i18n.exists(`damage.errors.${code}`) ? i18n.t(`damage.errors.${code}`) : errorText(code, 'charge')
 }
 
-/** Damage tokens of a manual wave: pick one, then tap a wild. "Auto" splits the rest like automatic mode. */
+/**
+ * Damage tokens of a manual wave, one per member and attack type, grouped by member (one sprite,
+ * then a token per type): pick one, then tap a wild. "Auto" sends every token left where it does
+ * the most useful damage.
+ */
 function DamageTray({
   tokens,
   wave,
@@ -589,10 +651,11 @@ function DamageTray({
   tokens: DamageToken[]
   wave: Wave
   editable: boolean
+  /** `DamageToken.key` of the picked token. */
   picked: string | null
   selectedWild: WildPokemon | null
   disabled: boolean
-  onPick: (uid: string) => void
+  onPick: (key: string) => void
   onAuto: () => void
 }) {
   const { t } = useTranslation()
@@ -600,7 +663,14 @@ function DamageTray({
   const player = usePlayer()
   // Exhausted members cannot attack: their tokens do not count as "left to send".
   const unassigned = tokens.filter((tk) => tk.assigned === null && canAttack(player, tk.uid)).length
-  const pickedName = picked ? names.pokemon(player.pokemon[picked]) : ''
+  const pickedToken = picked ? tokens.find((tk) => tk.key === picked) : undefined
+  const pickedName = pickedToken ? t('damage.tokenName', { name: names.pokemon(player.pokemon[pickedToken.uid]), type: names.type(pickedToken.type) }) : ''
+  const groups: { uid: string; tokens: DamageToken[] }[] = []
+  for (const tk of tokens) {
+    const g = groups.find((x) => x.uid === tk.uid)
+    if (g) g.tokens.push(tk)
+    else groups.push({ uid: tk.uid, tokens: [tk] })
+  }
   return (
     <Panel
       variant="frame"
@@ -624,10 +694,8 @@ function DamageTray({
       }
     >
       <ul className="flex flex-wrap gap-2.5">
-        {tokens.map((tk) => (
-          <li key={tk.uid}>
-            <TokenButton token={tk} wave={wave} editable={editable} picked={picked === tk.uid} selectedWild={selectedWild} disabled={disabled} onPick={() => onPick(tk.uid)} />
-          </li>
+        {groups.map((g) => (
+          <TokenGroup key={g.uid} uid={g.uid} tokens={g.tokens} wave={wave} editable={editable} picked={picked} selectedWild={selectedWild} disabled={disabled} onPick={onPick} />
         ))}
       </ul>
       {editable && (
@@ -640,8 +708,10 @@ function DamageTray({
   )
 }
 
-function TokenButton({
-  token,
+/** One member's tokens: its sprite once, then one button per attack type. */
+function TokenGroup({
+  uid,
+  tokens,
   wave,
   editable,
   picked,
@@ -649,44 +719,97 @@ function TokenButton({
   disabled,
   onPick,
 }: {
+  uid: string
+  tokens: DamageToken[]
+  wave: Wave
+  editable: boolean
+  picked: string | null
+  selectedWild: WildPokemon | null
+  disabled: boolean
+  onPick: (key: string) => void
+}) {
+  const names = useNames()
+  const player = usePlayer()
+  const mon = player.pokemon[uid]
+  const look = mon ? lookOfMon(player, mon) : null
+  const name = names.pokemon(mon ?? { speciesSlug: '' })
+  // Older saves: one attack for the whole member (keyed by uid). Its counter shows on the first token only.
+  const legacy = Boolean(wave.attacks?.[uid])
+  return (
+    <li className="flex items-center gap-1 bg-dusk-800 py-1 pr-1 pl-0.5 shadow-frame" role="group" aria-label={name}>
+      <Sprite kind="icon" slug={look?.slug ?? ''} shiny={look?.shiny} alt="" className="-my-2 shrink-0" />
+      <span className="flex flex-wrap items-center gap-1">
+        {tokens.map((tk, i) => (
+          <TokenButton
+            key={tk.key}
+            token={tk}
+            name={name}
+            wave={wave}
+            editable={editable}
+            picked={picked === tk.key}
+            selectedWild={selectedWild}
+            disabled={disabled}
+            showAttack={!legacy || i === 0}
+            onPick={() => onPick(tk.key)}
+          />
+        ))}
+      </span>
+    </li>
+  )
+}
+
+function TokenButton({
+  token,
+  name,
+  wave,
+  editable,
+  picked,
+  selectedWild,
+  disabled,
+  showAttack,
+  onPick,
+}: {
   token: DamageToken
+  name: string
   wave: Wave
   editable: boolean
   picked: boolean
   selectedWild: WildPokemon | null
   disabled: boolean
+  /** Show the counterattack its attack drew (an older save shares one attack among the member's tokens). */
+  showAttack: boolean
   onPick: () => void
 }) {
   const { t, i18n: inst } = useTranslation()
   const lng = inst.language
+  const ctx = useContent()
   const names = useNames()
   const player = usePlayer()
-  const mon = player.pokemon[token.uid]
-  const look = mon ? lookOfMon(player, mon) : null
-  const name = names.pokemon(mon ?? { speciesSlug: '' })
   const a = token.assigned
   const exhausted = a === null && !canAttack(player, token.uid)
-  const attack = wave.attacks?.[token.uid]
+  const attack = showAttack ? tokenAttack(wave, token.uid, token.type) : undefined
   const struck = attack?.counter ? (attack.counter.missed ? t('waves.missed') : attack.counter.healed > 0 ? `+${Math.round(attack.counter.healed)}` : `−${Math.round(attack.counter.damage)}`) : attack?.skipped ? t(`damage.skipped.${attack.skipped}`) : null
   const target = typeof a === 'number' ? wave.wilds[a] : undefined
   const where = typeof a === 'number' ? (target ? names.species(target.speciesSlug) : '?') : a === 'auto' ? t('damage.auto') : null
-  const est = selectedWild ? estimateTokenDamage(token, selectedWild) : null
+  const est = selectedWild ? estimateTokenDamage(token, selectedWild, ctx, wave.wilds.length) : null
   const moveName = (m: string | null) => (m ? names.move(m) : t('damage.noMove'))
   const effText = (e: number) => (e === 0 ? t('damage.eff.immune') : e > 1 ? t('damage.eff.super', { mult: e }) : e < 1 ? t('damage.eff.weak', { mult: e }) : t('damage.eff.normal'))
+  const typeName = names.type(token.type)
+  const eff = est?.moves[0]?.effectiveness ?? null
   const tip = (
     <div className="flex flex-col gap-1">
-      <p className="font-display text-base">{name}</p>
-      <p>{token.moves.map((m) => `${moveName(m.move)} ×${m.hits}`).join(' · ')}</p>
+      <p className="font-display text-base">{t('damage.tokenName', { name, type: typeName })}</p>
+      <p>{token.moves.filter((m) => !m.spread).map((m) => `${moveName(m.move)} ×${m.hits}`).join(' · ')}</p>
+      {token.moves.filter((m) => m.spread).map((m) => (
+        <p key={`s-${m.move}`} className="flex items-center gap-1 text-volt-700">
+          <PixelIcon name="spread" size={10} />
+          {t('damage.spreadLine', { move: moveName(m.move), count: m.hits, mult: ctx.config.capture.spreadMult })}
+        </p>
+      ))}
       {est && selectedWild ? (
         <>
           <p className="mt-1 border-t border-dusk-500/30 pt-1">{t('damage.vs', { name: names.species(selectedWild.speciesSlug), pct: fmtPct(Math.min(1, est.fraction), lng) })}</p>
-          <ul className="text-xs">
-            {est.moves.map((m) => (
-              <li key={m.move ?? '-'} className={cx(m.effectiveness > 1 && 'text-leaf-700', m.effectiveness < 1 && 'text-cheek-600')}>
-                {moveName(m.move)} ({names.type(m.type)}): {effText(m.effectiveness)}
-              </li>
-            ))}
-          </ul>
+          {eff !== null && <p className={cx('text-xs', eff > 1 && 'text-leaf-700', eff < 1 && 'text-cheek-600')}>{typeName}: {effText(eff)}</p>}
         </>
       ) : (
         <p className="text-xs text-dusk-600">{t('damage.pickForEstimate')}</p>
@@ -701,24 +824,51 @@ function TokenButton({
         type="button"
         aria-pressed={pickable ? picked : undefined}
         aria-disabled={!pickable || disabled}
-        aria-label={`${t('damage.tokenLabel', { name, count: token.hits })}, ${state}${struck ? `, ${t('damage.struckBack', { what: struck })}` : ''}`}
+        aria-label={`${t('damage.tokenLabel', { name, type: typeName, count: token.hits })}${token.spreadHits > 0 ? `, ${t('damage.spreadAria', { count: token.spreadHits })}` : ''}, ${state}${struck ? `, ${t('damage.struckBack', { what: struck })}` : ''}${est ? `, ${t('damage.vs', { name: names.species(selectedWild!.speciesSlug), pct: fmtPct(Math.min(1, est.fraction), lng) })}` : ''}`}
         onClick={() => pickable && !disabled && onPick()}
         className={cx(
-          'flex items-center gap-1 py-1 pr-2.5 pl-0.5 shadow-raised transition-[translate,background-color] duration-75',
+          'flex items-center gap-1 py-1 pr-2 pl-1 shadow-raised transition-[translate,background-color] duration-75',
           picked ? 'translate-y-[3px] bg-volt-400 text-ink shadow-pressed' : 'bg-dusk-700 text-mist-100 hover:bg-dusk-600',
           pickable && !picked && 'outline-2 -outline-offset-2 outline-volt-300/70 outline-dashed',
           (!pickable || disabled) && 'cursor-default',
           exhausted && 'opacity-50',
         )}
       >
-        <Sprite kind="icon" slug={look?.slug ?? ''} shiny={look?.shiny} alt="" className="-my-2" />
+        <TypeBadge type={token.type} />
         <span className="font-num text-lg leading-none">×{token.hits}</span>
-        {/* On phones the dashed outline alone says "unassigned", so three tokens fit per row. */}
-        <span className={cx('ml-1 max-w-[9ch] truncate text-xs', picked ? 'text-dusk-800' : 'text-mist-300', !where && !exhausted && 'max-sm:hidden')}>
+        {token.spreadHits > 0 && <PixelIcon name="spread" size={10} className={picked ? 'text-ink' : 'text-volt-300'} />}
+        {/* Effectiveness against the selected wild, at a glance (the tooltip has the numbers). */}
+        {pickable && eff !== null && eff !== 1 && (
+          <span className={cx('font-num text-sm leading-none', eff > 1 ? (picked ? 'text-leaf-700' : 'text-leaf-400') : picked ? 'text-cheek-600' : 'text-cheek-400')}>×{eff}</span>
+        )}
+        {/* On phones the dashed outline alone says "unassigned", so the tokens stay small. */}
+        <span className={cx('ml-0.5 max-w-[9ch] truncate text-xs', picked ? 'text-dusk-800' : 'text-mist-300', !where && !exhausted && 'max-sm:hidden')}>
           {exhausted ? t('damage.exhausted') : where ? `→ ${where}` : t('damage.notAssigned')}
         </span>
-        {struck && <span className="ml-1 font-num text-sm leading-none text-cheek-400">{struck}</span>}
+        {struck && <span className="ml-0.5 font-num text-sm leading-none text-cheek-400">{struck}</span>}
       </button>
+    </Tooltip>
+  )
+}
+
+/** A spread activation of this wave: informational, not targetable ("Charizard: Onda Ígnea ×2 — golpea a todos"). */
+function SpreadChip({ entry }: { entry: SpreadEntry }) {
+  const { t } = useTranslation()
+  const names = useNames()
+  const player = usePlayer()
+  const mon = player.pokemon[entry.uid]
+  const look = mon ? lookOfMon(player, mon) : null
+  const text = t('waves.spread.chip', { name: names.pokemon(mon ?? { speciesSlug: '' }), move: names.move(entry.move), count: entry.hits })
+  const tip = t(entry.landed ? 'waves.spread.tipLanded' : 'waves.spread.tip', { type: names.type(entry.type), name: names.pokemon(mon ?? { speciesSlug: '' }) })
+  return (
+    <Tooltip content={tip}>
+      <span tabIndex={0} className={cx('inline-flex min-h-10 items-center gap-1.5 bg-dusk-800 py-1 pr-3 pl-2 text-sm text-mist-100 shadow-frame outline-offset-2', entry.landed && 'opacity-70')}>
+        <PixelIcon name="spread" size={20} className="shrink-0 text-volt-300" />
+        <span>{text}</span>
+        <span className={cx('size-2.5 shrink-0 shadow-frame', TYPE_BG[entry.type])} aria-hidden />
+        {look && <Sprite kind="icon" slug={look.slug} shiny={look.shiny} alt="" className="-my-3 -mr-2" />}
+        <span className="sr-only">{`. ${tip}`}</span>
+      </span>
     </Tooltip>
   )
 }
@@ -731,23 +881,40 @@ function counterLine(c: CounterResult, t: (k: string, o?: Record<string, unknown
 }
 
 /**
- * "Hits" row of a wild card: every team member that hit it (up to 6). They wrap instead of
+ * "Hits" row of a wild card: every team member that hit it (up to 6), each with its count per
+ * attack type (a small type swatch, ✦-like mark for hits on every wild). They wrap instead of
  * overflowing the 11.5 rem card.
  */
-export function HittersRow({ hitters }: { hitters: { uid: string; slug: string; shiny?: boolean; hits: number }[] }) {
+export function HittersRow({ hitters }: { hitters: Hitter[] }) {
   const { t } = useTranslation()
   const names = useNames()
   const team = useGame((s) => s.player?.pokemon)
   const nameOf = (h: { uid: string; slug: string }) => names.pokemon(team?.[h.uid] ?? { speciesSlug: h.slug })
   if (hitters.length === 0) return null
+  const title = hitters
+    .map((h) => (h.types && h.types.length > 0 ? `${nameOf(h)} ${h.types.map((x) => `${names.type(x.type)} ×${x.hits}`).join(', ')}` : `${nameOf(h)} ×${h.hits}`))
+    .join(' · ')
   return (
     <div className="mt-1.5 flex min-w-0 items-start gap-2">
       <span className="w-12 shrink-0 font-display text-sm text-dusk-600">{t('waves.hitBy')}</span>
-      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 gap-y-0.5" title={hitters.map((h) => `${nameOf(h)} ×${h.hits}`).join(', ')}>
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5" title={title}>
         {hitters.map((h) => (
           <span key={h.uid} className="inline-flex min-w-0 items-center">
             <Sprite kind="icon" slug={h.slug} shiny={h.shiny} alt={nameOf(h)} className="-my-2 -mx-2 shrink-0" />
-            <span className="font-num text-sm leading-none">×{h.hits}</span>
+            {h.types && h.types.length > 0 ? (
+              <span className="inline-flex items-center gap-1">
+                {h.types.map((x) => (
+                  <span key={x.type} className="inline-flex items-center gap-0.5">
+                    <span className={cx('size-2 shrink-0 shadow-frame', TYPE_BG[x.type])} aria-hidden />
+                    <span className="sr-only">{names.type(x.type)}</span>
+                    <span className="font-num text-sm leading-none">×{x.hits}</span>
+                    {x.spread && <PixelIcon name="spread" size={10} className="text-volt-700" label={t('waves.spread.hitAll')} />}
+                  </span>
+                ))}
+              </span>
+            ) : (
+              <span className="font-num text-sm leading-none">×{h.hits}</span>
+            )}
           </span>
         ))}
       </span>
@@ -840,7 +1007,7 @@ function WildCard({
   manual: boolean
   studyAvailable: boolean
   revealIvs: boolean
-  hitters: { uid: string; slug: string; shiny?: boolean; hits: number }[]
+  hitters: Hitter[]
   wild: WildPokemon
   index: number
   selected: boolean
@@ -855,13 +1022,19 @@ function WildCard({
   const { t, i18n } = useTranslation()
   const ctx = useContent()
   const names = useNames()
+  const player = usePlayer()
   const sp = ctx.speciesBySlug.get(wild.speciesSlug)!
   const name = names.species(wild.speciesSlug)
   const done = wild.outcome !== 'pending'
   const left = Math.max(0, maxFails - wild.failedThrows)
   const result = anim?.stage === 'result' ? anim.outcome.kind : null
-  // A status charge can't target a wild that already sleeps or is paralyzed.
-  const statusTaken = targeting?.kind === 'status' && Boolean(wild.status)
+  // A status charge can't target a wild that already has a status or is immune to it (GDD §11.4): say why on the card.
+  const blocked = targeting?.kind === 'status' && !done ? chargeBlock(player, targeting, wild, ctx) : null
+  const statusTaken = blocked !== null
+  const blockedWhy = blocked === 'has_status' ? t('waves.charges.hasStatus') : blocked ? t(`waves.charges.immune.${blocked}`) : ''
+  // Poison: share of max HP its next turn removes (a turn = any attack of your team in this wave).
+  const poisonNext = !done ? poisonLossNext(wild, ctx.config) : 0
+  const poisonPct = new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 1 }).format(poisonNext)
   const disabled = (done && !targeting) || Boolean(anim) || (targeting !== null && done) || statusTaken || (busy && (targeting !== null || assigning !== null)) || (assigning !== null && done)
   const hpShown = preview && !done ? preview.hpFraction : wild.hpFraction
   const overkill = manual && !done && wastedDamage(preview ?? wild, ctx.config) > 0.5
@@ -881,7 +1054,8 @@ function WildCard({
         wild.studyBallEligible && studyAvailable ? t('waves.studyEligibleTip') : '',
         t('waves.failsLeft', { count: left }),
         done ? t(wild.outcome === 'caught' ? 'waves.caught' : 'waves.fled') : '',
-        statusTaken ? t('waves.charges.hasStatus') : '',
+        blockedWhy,
+        poisonNext > 0 ? t('waves.poisonPerTurn', { pct: poisonPct }) : '',
         preview && !done ? t('damage.preview', { pct: fmtPct(preview.hpFraction, i18n.language) }) : '',
         overkill ? t('damage.overkill') : '',
         assigning && !done ? t('damage.assignHere') : '',
@@ -966,9 +1140,16 @@ function WildCard({
             <TypeBadge key={ty} type={ty} />
           ))}
           {wild.status && (
-            <span className="ml-auto inline-flex items-center gap-1 bg-dusk-700 px-1.5 py-0.5 text-xs text-mist-50 shadow-frame" title={t(`waves.status.${wild.status}`)}>
-              <ArtIcon name={wild.status === 'sleep' ? 'icon-sleep' : 'icon-paralysis'} size={12} className="text-volt-300" />
-              {t(`waves.status.${wild.status}`)}
+            <span
+              className={cx('ml-auto inline-flex items-center gap-1 px-1.5 py-0.5 text-xs shadow-frame', wild.status === 'poison' || wild.status === 'toxic' ? 'bg-type-poison text-mist-50' : 'bg-dusk-700 text-mist-50')}
+              title={t(`waves.status.${wild.status}`)}
+            >
+              {wild.status === 'sleep' || wild.status === 'paralysis' ? (
+                <ArtIcon name={wild.status === 'sleep' ? 'icon-sleep' : 'icon-paralysis'} size={12} className="text-volt-300" />
+              ) : (
+                <PixelIcon name="poison" size={10} />
+              )}
+              {t(`waves.statusShort.${wild.status}`)}
             </span>
           )}
         </div>
@@ -981,6 +1162,11 @@ function WildCard({
           {overkill && (
             <p className="mt-1 text-right text-xs text-amber-700" title={t('damage.overkillTip', { pct: fmtPct(ctx.config.capture.minHpFraction, i18n.language) })}>
               {t('damage.overkill')}
+            </p>
+          )}
+          {poisonNext > 0 && (
+            <p className="mt-1 text-right font-num text-sm leading-none text-type-poison" title={t('waves.poisonPerTurnTip', { pct: poisonPct, min: fmtPct(ctx.config.capture.minHpFraction, i18n.language) })}>
+              {t('waves.poisonPerTurn', { pct: poisonPct })}
             </p>
           )}
         </div>
@@ -1002,7 +1188,7 @@ function WildCard({
         {wild.guaranteedBall && !done && (
           <p className="mt-1.5 text-xs text-volt-700">{t('waves.shinyGuarantee', { ball: names.item(wild.guaranteedBall) })}</p>
         )}
-        {targeting && !done && <p className="mt-1.5 font-display text-sm text-exp-600">{t('waves.charges.applyHere')}</p>}
+        {targeting && !done && (blocked ? <p className="mt-1.5 text-xs text-cheek-600">{blockedWhy}</p> : <p className="mt-1.5 font-display text-sm text-exp-600">{t('waves.charges.applyHere')}</p>)}
         {assigning && !done && <p className="mt-1.5 font-display text-sm text-exp-600">{t('damage.assignHere')}</p>}
       </div>
       <span className="sr-only">{index + 1}</span>

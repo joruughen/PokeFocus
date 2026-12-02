@@ -525,6 +525,7 @@
     "why": "Why:",
     "whyCondition": "{{type}} condition active for {{who}}.",
     "whyTechnique": "Technique triggered during the session.",
+    "whySpread": "Damage technique that hit every wild Pokémon of its wave.",
     "whyFocus": "Your Focus multiplies points, EXP and Dust: 100% if you claim on time, 50% if you are late.",
     "focus": "Focus {{pct}}",
     "whyLate": "You claimed after the 5-minute window.",
@@ -536,9 +537,7 @@
     "balls": "Poké Balls",
     "partnerCandies": "Partner candies",
     "partnerCandiesLeader": "The team leader gets one extra",
-    "partnerCandiesNote_one": "Each day, your first session of {{min}} min or more gives candies to every line on your team (the leader gets more). Use them to level up and to evolve.",
-    "partnerCandiesNote_other": "Each day, your first {{count}} sessions of {{min}} min or more give candies to every line on your team (the leader gets more). Use them to level up and to evolve.",
-    "partnerCandiesDone": "You already got today's partner candies. Tomorrow you can get them again with a session of {{min}} min or more.",
+    "partnerCandiesDone": "Your team already got today's cap: {{cap}} partner candies per line. They come back tomorrow.",
     "leaguePoints": "League points",
     "trainerLevelUp": "You reached trainer level {{level}}.",
     "trainerLevelUpRewards": "You reached trainer level {{level}}. Reward: {{rewards}}.",
@@ -563,7 +562,11 @@
     "cancelledTitle": "Session given up",
     "cancelledSubtitle": "You studied {{minutes}} of {{planned}} min: you get what those minutes earned and the waves of the full 25-min blocks.",
     "eventItem": "{{item}} (event)",
-    "leagueUpDust": "You reached {{rank}}! +{{dust}} Dust. Waves can bring up to {{count}} wild Pokémon."
+    "leagueUpDust": "You reached {{rank}}! +{{dust}} Dust. Waves can bring up to {{count}} wild Pokémon.",
+    "partnerCandiesNote": "Every session of {{min}} min or more gives candies to your team's lines: {{leader}} to the leader and {{other}} to the others, up to {{cap}} a day per line. Use them to level up and to evolve.",
+    "partnerCandiesToday": "{{have}} of {{cap}} today",
+    "rhythm": "Rhythm ×{{n}}: +{{pct}}",
+    "whyRhythm": "You finished your break and came back in time: +{{pct}} EXP and points this session."
   },
   "waves": {
     "title": "Wave {{n}} of {{total}}",
@@ -584,8 +587,18 @@
     "fled": "Fled",
     "status": {
       "sleep": "Asleep",
-      "paralysis": "Paralyzed"
+      "paralysis": "Paralyzed",
+      "poison": "Poisoned",
+      "toxic": "Badly poisoned"
     },
+    "statusShort": {
+      "sleep": "Asleep",
+      "paralysis": "Paralyzed",
+      "poison": "Poison",
+      "toxic": "Bad poison"
+    },
+    "poisonPerTurn": "−{{pct}} HP per turn",
+    "poisonPerTurnTip": "It loses {{pct}} of its max HP every turn (each attack by your team in this wave). Its HP never drops below {{min}}.",
     "study": {
       "available": "Study Ball ready",
       "used": "Study Ball used",
@@ -622,15 +635,32 @@
     "next": "Go to wave {{n}}",
     "finish": "Finish",
     "finishAll": "Skip the rest",
+    "spread": {
+      "chip": "{{name}}: {{move}} ×{{count}} — hits them all",
+      "tip": "Not something you pick: it lands on its own when {{name}} attacks with its {{type}} token. That hit damages every wild Pokémon of the wave, and only the one you send the token to strikes back.",
+      "tipLanded": "Already landed: it damaged every wild Pokémon of the wave.",
+      "note": "Hits on all are not picked: they reach every wild Pokémon when their Pokémon attacks with that type's token (only the attacked one strikes back).",
+      "noteAuto": "Hits on all already count in the HP of every wild Pokémon of the wave.",
+      "hitAll": "hit on all"
+    },
     "charges": {
-      "title": "Charges from your techniques",
+      "title": "Activated techniques",
       "sleep": "Put to sleep",
       "paralysis": "Paralyze",
+      "poison": "Poison",
+      "toxic": "Badly poison",
       "reroll": "Swap",
       "pick": "Pick a wild Pokémon to use it on.",
-      "note": "Use them before throwing: a sleeping or paralyzed wild Pokémon is easier to catch. Icons: ⟳ swaps the wild for another, ☾ puts it to sleep, ⚡ paralyzes it.",
+      "note": "They belong to this wave: move on to the next one without using them and they are lost. Use them before attacking and throwing: a wild Pokémon with a status is easier to catch. Icons: ⟳ swaps the wild for another, ☾ puts it to sleep, ⚡ paralyzes it, drop: poisons it.",
       "applyHere": "Use here",
-      "hasStatus": "It already has a status: pick another Pokémon."
+      "hasStatus": "It already has a status: pick another Pokémon.",
+      "immune": {
+        "electric": "Immune: Electric types cannot be paralyzed.",
+        "ground": "Immune: an Electric move does not affect Ground types.",
+        "powder": "Immune: Grass types are not affected by powders and spores.",
+        "poison": "Immune: Poison types cannot be poisoned.",
+        "steel": "Immune: Steel types cannot be poisoned."
+      }
     },
     "tries": "Tries",
     "studyEligibleTip": "Guaranteed catch with this wave's Study Ball.",
@@ -820,7 +850,13 @@
       "unknown_wild": "That Pokémon is gone.",
       "wild_resolved": "That Pokémon was already caught or fled.",
       "wave_passed": "That wave has passed.",
-      "already_has_status": "That Pokémon already has a status."
+      "already_has_status": "That Pokémon already has a status.",
+      "charge_other_wave": "That charge belongs to another wave: it only works in the wave of the 25-min block where it fired.",
+      "status_immune_electric": "Electric types cannot be paralyzed.",
+      "status_immune_ground": "An Electric move does not affect Ground types.",
+      "status_immune_powder": "Grass types are not affected by powders and spores.",
+      "status_immune_poison": "Poison types cannot be poisoned.",
+      "status_immune_steel": "Steel types cannot be poisoned."
     },
     "box": {
       "unknown_pokemon": "That Pokémon is gone.",
@@ -1048,7 +1084,7 @@
       },
       "break": {
         "title": "Resting counts too",
-        "body": "A complete break gives Energy back to your whole team. If you cut it short, it doesn't count."
+        "body": "A full break gives your whole team Energy back (more after a long session). Start the next one in time too and you earn an EXP and points bonus that grows with each cycle in a row."
       },
       "checklist": {
         "title": "Getting started",
@@ -1102,7 +1138,7 @@
       },
       "charges": {
         "title": "Technique charges",
-        "body": "Your team's techniques left effects to use here. Putting a Pokémon to sleep or paralyzing it makes the catch easier; swapping replaces it with another."
+        "body": "Your team's techniques left effects to use in this wave (they are lost when you move on). Putting a Pokémon to sleep, paralyzing or poisoning it makes the catch easier; swapping replaces it with another."
       },
       "shiny": {
         "title": "Shiny",
@@ -1118,11 +1154,11 @@
       },
       "damage": {
         "title": "Attack the wild Pokémon",
-        "body": "Each token is the damage one of your Pokémon dealt in this block. Tap one, then a wild Pokémon: it attacks with everything and the wild one strikes back. It is final. Put it to sleep or paralyze it first and it cannot answer. In a hurry? Press Auto."
+        "body": "Each token is the damage one of your Pokémon dealt in this block. Tap one, then a wild Pokémon: it attacks with everything and the wild one strikes back. It is final. Put it to sleep first and it cannot answer (paralyzed, sometimes). In a hurry? Press Auto."
       },
       "teamEnergy": {
         "title": "Every attack gets an answer",
-        "body": "When one of your Pokémon attacks a wild Pokémon, the wild one strikes back at it. Here you see the whole team's Energy. Tip: put the wild Pokémon to sleep or paralyze it first and it can't answer."
+        "body": "When one of your Pokémon attacks a wild Pokémon, the wild one strikes back at it. Here you see the whole team's Energy. Tip: put the wild Pokémon to sleep first and it can't answer; paralyzed, sometimes it can't either."
       }
     },
     "box": {
@@ -1236,7 +1272,7 @@
     "break": {
       "why": {
         "title": "A real break",
-        "body": "While it runs, step away from the screen. When it ends, collect the Energy for your team."
+        "body": "While it runs, step away from the screen. When it ends, collect the Energy and start the next one in time to keep your rhythm."
       }
     },
     "settings": {
@@ -1282,16 +1318,22 @@
     "kind": {
       "damage": "Damage",
       "passive": "Passive",
-      "activable": "Activable"
+      "activable": "Activable",
+      "spread": "Damage + Activable"
     },
     "kindHelp": {
       "damage": "Damage: every action with this technique adds Capture Points of its type. At the end of each 25-minute block those points turn into damage to the wild Pokémon of the wave: with less HP they are easier to catch.",
       "passive": "Passive: it does not roll dice. While equipped it works on its own, always or whenever its condition holds (time, weather, Energy…).",
-      "activable": "Activable: on every action it rolls a die and, if it hits, gives its effect (for example, put a wild Pokémon to sleep). Some have a limit per session or per week."
+      "activable": "Activable: on every action it rolls a die and, if it hits, gives its effect (for example, put a wild Pokémon to sleep). Some have a limit per session or per week.",
+      "spread": "Also Activable: it hits several foes, as in double battles. Each action that uses it has a {{pct}} chance to hit every wild Pokémon of its wave (×{{mult}} on each) instead of just one. When its token attacks, that hit reaches them all, but only the wild Pokémon you send it to strikes back."
     },
     "tip": {
       "withName": "With {{name}}:",
       "paceMore": "An ability of its can speed it up in some sessions.",
+      "spread": {
+        "chance": "Hit-all: {{pct}} of its actions with this technique, ×{{mult}} damage on each wild Pokémon.",
+        "perWave": "≈ {{n}} hit-alls per 25-minute wave."
+      },
       "damage": {
         "energy": "Every action adds {{energy}} Capture Points of {{type}} type (from its Catch and the power {{power}}).",
         "stab": "It matches its own type: 50% more damage.",
@@ -1299,7 +1341,7 @@
         "share": "With {{count}} damage techniques equipped, it uses this one on {{pct}} of its actions.",
         "wave": "In one wave this technique adds ≈ {{energy}} Capture Points.",
         "why": "What it is for: more Capture Points, more damage and less HP on the wild; with less HP, the Ball has a better chance. Its HP never drops below {{min}}%, so extra damage is wasted. If the type is effective against the wild, the damage is multiplied.",
-        "counter": "In the waves, sending {{name}} against a wild Pokémon is a final attack: the wild strikes back and takes Energy from it, unless it is asleep or paralyzed. Each action costs {{cost}} Energy (on a full bar, ≈ {{n}} actions). If a Ball fails, the counterattack goes to the leader."
+        "counter": "In the waves, {{name}} has one damage token per attack type, and sending each one against a wild Pokémon is a final attack: the wild strikes back and takes Energy from it, unless it is asleep (paralyzed, sometimes it can't either). Each action costs {{cost}} Energy (on a full bar, ≈ {{n}} actions). If a Ball fails, the counterattack goes to the leader."
       },
       "activable": {
         "chance": "Chance per action: {{pct}}.",
@@ -1309,8 +1351,10 @@
         "rolls": "It rolls on every action (every {{seconds}} s): about {{actions}} rolls per 25-minute wave.",
         "expected": "It fires ≈ {{n}} times per wave, with a {{pct}} chance of at least one.",
         "inflicts": {
-          "sleep": "If it fires, you get a Sleep charge to use on a wild Pokémon: a sleeping one is much easier to catch and does not strike back at whoever attacks it.",
-          "paralysis": "If it fires, you get a Paralysis charge to use on a wild Pokémon: a paralyzed one is easier to catch and does not strike back at whoever attacks it."
+          "sleep": "If it fires, you get a Sleep charge to use on a wild Pokémon: a sleeping one is much easier to catch and does not strike back at whoever attacks it. The charge works in the wave of that 25-min block.",
+          "paralysis": "If it fires, you get a Paralysis charge to use on a wild Pokémon of that block's wave: a paralyzed one is easier to catch and sometimes does not strike back at whoever attacks it.",
+          "poison": "If it fires, you get a Poison charge to use on a wild Pokémon of that block's wave: a poisoned one is easier to catch and loses HP every turn (each attack by your team), though it still strikes back.",
+          "toxic": "If it fires, you get a Bad poison charge to use on a wild Pokémon of that block's wave: it is easier to catch and loses more HP every turn (1/16, 2/16, 3/16…), though it still strikes back."
         },
         "conditional": "An ability of its improves it in some sessions."
       },
@@ -1637,7 +1681,8 @@
     "slotsLabel_one": "{{count}} technique slot",
     "slotsLabel_other": "{{count}} technique slots",
     "slotLocked": "Opens at level {{level}}",
-    "slotEmpty": "Free slot: equip a technique from below.",
+    "slotEmpty": "Free slot: equip a technique.",
+    "slotNone": "Free slot: it learns more techniques as it levels up.",
     "unequip": "Remove",
     "equip": "Equip",
     "swap": "Swap",
@@ -1646,10 +1691,39 @@
     "equipped": "{{name}} equipped {{move}}",
     "unequipped": "Removed {{move}}",
     "replaced": "{{move}} replaced {{old}}",
-    "known": "Techniques it knows",
-    "noneMore": "Every technique it knows is equipped. It learns more as it levels up.",
-    "lockedTitle": "Still locked",
-    "unlocksAt": "Unlocks at level {{level}}",
+    "seeAll": "See techniques ({{known}}/{{total}})",
+    "dialogTitle": "{{name}}'s techniques",
+    "knowsOf_one": "Knows {{known}} of {{count}} possible technique",
+    "knowsOf_other": "Knows {{known}} of {{count}} possible techniques",
+    "knowsHelpLabel": "What counts as a possible technique",
+    "knowsHelp": "Every technique {{species}} can ever have in PokeFocus: the ones it learns by leveling up, the extra ones each Pokémon rolls at random ({{min}} to {{max}}) and the ones a TM teaches. The ones it keeps from earlier forms count too.",
+    "filterLabel": "Which techniques to show",
+    "filter": {
+      "all": "All",
+      "known": "Known",
+      "missing": "Missing"
+    },
+    "equippedTitle": "Equipped",
+    "alsoKnownTitle": "Also known",
+    "missingTitle": "Still missing",
+    "allKnown": "It already has every possible technique of its species.",
+    "why": {
+      "level": "Learned at Lv. {{level}}",
+      "unlock": "Unlocks at Lv. {{level}}",
+      "unlockBody": "This Pokémon already has it.",
+      "tm": "TM only",
+      "notRolled": "This Pokémon doesn't have it",
+      "notRolledBody": "Others of its species can. No TM teaches it.",
+      "viaTm": "A TM can also teach it.",
+      "tmFrom": "TMs unlock at trainer level {{level}}."
+    },
+    "whyHelpLabel": "Why it is missing",
+    "whyHelp": {
+      "level": "Learned at Lv. N: it learns it by itself when it reaches that level.",
+      "unlock": "Unlocks at Lv. N: this Pokémon already has it, but it cannot be equipped until that level.",
+      "tm": "TM only: this Pokémon doesn't come with it, but a TM can teach it.",
+      "notRolled": "Doesn't have it: this Pokémon was not born with it and no TM teaches it. Others of its species can have it."
+    },
     "damageDesc": "Every action makes {{type}} Capture Points to weaken wild Pokémon.",
     "power": "Power {{power}}",
     "baseChance": "Base chance {{pct}} per action",
@@ -1820,7 +1894,7 @@
     "showCaught": "Caught",
     "showMissing": "Not caught",
     "unknownName": "???",
-    "unknownBody": "You haven't seen it yet. It will show up in some wave: types with an active condition and your team's types appear more often.",
+    "unknownBody": "You haven't seen it yet. In waves, types with an active condition and your team's types appear more often.",
     "state": {
       "caught": "caught",
       "seen": "seen",
@@ -1837,7 +1911,9 @@
       "chance": "Spawn: ≈1 in {{n}} wild Pokémon at your level",
       "tiny": "Spawn: fewer than 1 in {{n}} wild Pokémon at your level",
       "fromLevel": "Appears in the wild from level {{wild}} (trainer level {{trainer}})",
-      "evolution": "Only obtained by evolving",
+      "evolution": "Does not show up in the wild: only obtained by evolving",
+      "disabled": "Not showing up in the wild right now",
+      "helpDisabled": "The game's current content has taken it out of the waves. It will show up again when that changes.",
       "legendary": "Legendary: appears very rarely, always at level {{level}} or higher",
       "help": "Each wave brings several wild Pokémon. This number is the chance that each one of them is this species.",
       "example": "In a wave of {{size}} wild Pokémon, the chance of seeing at least one is ≈{{pct}}.",
@@ -1854,7 +1930,7 @@
   "break": {
     "muteMusicHint": "Turns only the break music on or off. Sounds and the end chime keep playing.",
     "offerTitle": "Take a break?",
-    "offerBody": "Get up, drink some water and stretch. If you finish the break, your team recovers {{pct}} of its Energy.",
+    "offerBody": "Get up, drink some water and stretch. If you finish a {{min}}-minute break, your team recovers {{pct}} of its Energy.",
     "length": "Break length",
     "start": "Start break",
     "skip": "Not now",
@@ -1862,14 +1938,16 @@
     "title_other": "{{count}}-minute break",
     "body": "Step away from the screen for a moment. Your team is resting too.",
     "doneTitle": "Break complete",
-    "doneBody": "Well done! Collect your team's Energy and come back whenever you like.",
+    "doneBody": "Well done! Collect your team's Energy and go for the next one.",
     "progress": "Break time",
     "collect": "Collect +{{pct}} Energy",
     "early": "End early",
     "earlyNote": "If you end it early, your team doesn't recover Energy.",
     "healed": "Your team recovered {{pct}} Energy",
     "ended": "Break ended without recovering Energy",
-    "tabTitle": "Break over | PokeFocus"
+    "tabTitle": "Break over | PokeFocus",
+    "capped": "This session earned up to {{pct}} ({{min}}-minute break): resting longer heals no more.",
+    "long": "Time for a long break! {{n}} cycles in a row."
   },
   "checklist": {
     "title": "Getting started",
@@ -2227,6 +2305,7 @@
     "noMoveTip": "With no damage move equipped it hits with a weaker Normal attack.",
     "activables": "Activable techniques",
     "activated": "fired {{count}} of {{attempts}} times ({{chance}} per action).",
+    "spreadActivation": "Each activation is a hit on every wild Pokémon of its wave.",
     "limitReached": "Hit its limit of {{limit}} per session.",
     "weeklyLimit": "It had already hit its weekly limit.",
     "neverRolled": "had no chance to fire (it did not act).",
@@ -2242,12 +2321,15 @@
     "conditionBonus": "Its condition bonus is multiplied ({{mult}}).",
     "noCondition": "No condition for its types was active.",
     "charges": "Charges produced",
+    "chargeWave": "for wave {{n}}",
     "energy": "Energy",
     "healed": "recovered {{amount}}",
     "exhaustedTip": "Once exhausted it stops acting: more Energy (HP) or healing techniques keep it going.",
     "charge": {
       "sleep": "Sleep",
       "paralysis": "Paralysis",
+      "poison": "Poison",
+      "toxic": "Bad poison",
       "reroll": "Wild swap",
       "tip": "{{what}} · {{who}} ({{source}})"
     },
@@ -2351,7 +2433,8 @@
         "mods": "Abilities and techniques",
         "burst": "Bursts",
         "lastAction": "Last action",
-        "daily": "Daily yield"
+        "daily": "Daily yield",
+        "rhythm": "Pomodoro rhythm"
       },
       "tip": {
         "base": "What each action earns from the Pokémon's Output, before any bonus.",
@@ -2364,7 +2447,8 @@
         "mods": "Effects of abilities and techniques that change the points. See «Ability and passives» for each Pokémon.",
         "burst": "Activable techniques that multiply the points of several actions in a row.",
         "lastAction": "An ability makes its last action worth more.",
-        "daily": "After {{full}} h of study in a day rewards drop, and more from {{half}} h."
+        "daily": "After {{full}} h of study in a day rewards drop, and more from {{half}} h.",
+        "rhythm": "Bonus for finishing your break and starting the next session in time. It grows with each cycle in a row."
       }
     },
     "eventDrops": {
@@ -2537,16 +2621,21 @@
   },
   "damage": {
     "title": "Your team's damage",
-    "howTo": "Tap a token, then a wild Pokémon: that Pokémon attacks it with all its damage and the wild Pokémon strikes back. It can't be undone.",
-    "lockNote": "Put the wild Pokémon to sleep or paralyze it first and it can't strike back. Throwing a Ball makes nobody attack: whoever you don't assign does not attack this wave (no counterattack, but their damage is lost). With the Auto preference, the first Ball does make everyone attack.",
+    "howTo": "Each Pokémon has one token per attack type. Tap a token, then a wild Pokémon: that Pokémon attacks it with that type's damage and the wild Pokémon strikes back. Every token is its own attack, with its own counterattack. It can't be undone.",
+    "lockNote": "Put the wild Pokémon to sleep first and it can't strike back (if paralyzed, sometimes it can't either). Throwing a Ball makes nobody attack: whoever you don't assign does not attack this wave (no counterattack, but their damage is lost). With the Auto preference, the first Ball does make everyone attack.",
     "locked": "Attacks closed: you already threw a Ball this wave.",
     "pickWild": "Now tap the wild Pokémon {{name}} will attack. It's final.",
     "auto": "Auto",
-    "autoTip": "Everyone left attacks with the automatic split (random, more toward wild Pokémon with more HP). Each takes the counterattack of the wild Pokémon it hurts most. It's final.",
+    "autoTip": "Every token left attacks, each one the wild Pokémon where it does the most useful damage (its type's effectiveness counts; damage below the HP floor does not). Each token takes its wild Pokémon's counterattack. It's final.",
     "unassigned_one": "{{count}} unassigned",
     "unassigned_other": "{{count}} unassigned",
     "allAssigned": "All assigned",
-    "tokenLabel": "{{name}}, {{count}} hits",
+    "tokenLabel": "{{name}}, {{type}} token, {{count}} hits",
+    "tokenName": "{{name}} · {{type}}",
+    "spreadLine": "{{move}} ×{{count}}: hits every wild Pokémon (×{{mult}} on each)",
+    "spreadAria_one": "{{count}} hit on all",
+    "spreadAria_other": "{{count}} hits on all",
+    "spreadLanded": "{{name}}'s {{move}} hit every wild Pokémon!",
     "to": "to {{name}}",
     "toAuto": "automatic split",
     "notAssigned": "unassigned",
@@ -2567,9 +2656,9 @@
     "errors": {
       "damage_locked": "This wave's damage is already locked.",
       "damage_auto": "This wave splits its damage automatically.",
-      "unknown_token": "That Pokémon did no damage in this wave.",
+      "unknown_token": "That Pokémon did no damage of that type in this wave.",
       "unknown_wave": "That wave doesn't exist.",
-      "already_attacked": "That Pokémon already attacked this wave.",
+      "already_attacked": "That token already attacked this wave.",
       "attacker_exhausted": "It's exhausted: it can't attack."
     },
     "toggle": {
@@ -2586,7 +2675,9 @@
       "paralyzed": "paralyzed"
     },
     "noCounterAsleep": "The wild Pokémon was asleep: it couldn't strike back.",
-    "noCounterParalyzed": "Paralysis kept it from striking back."
+    "noCounterParalyzed": "Paralyzed: it couldn't strike back.",
+    "poisoned": "{{wild}} was poisoned!",
+    "badlyPoisoned": "{{wild}} was badly poisoned!"
   },
   "mic": {
     "toggle": "Sound profile (microphone)",
@@ -3442,8 +3533,15 @@
       "capture": {
         "statusMult": {
           "sleep": "Sleep catch multiplier",
-          "paralysis": "Paralysis catch multiplier"
+          "paralysis": "Paralysis catch multiplier",
+          "poison": "Poison catch multiplier",
+          "toxic": "Bad poison catch multiplier"
         },
+        "paralysisSkipCounter": "Chance a paralyzed wild skips its counter",
+        "poisonChancePerAttack": "Poison chance per attack (no move data)",
+        "spreadMult": "Damage of a hit-all on each wild (with 2 or more)",
+        "poisonPerTurn": "HP lost per turn when poisoned",
+        "toxicPerTurnStep": "HP per turn step when badly poisoned (n × value)",
         "captureDamageScale": "Capture damage scale",
         "legendaryMinCaptureRate": "Legendary minimum capture rate",
         "minHpFraction": "Minimum HP fraction",
@@ -3496,7 +3594,8 @@
           "potion": "Potion: energy restored",
           "super-potion": "Super Potion: energy restored",
           "hyper-potion": "Hyper Potion: energy restored"
-        }
+        },
+        "breakRecoverStepPct": "Extra recovery per break tier (10 and 15 min)"
       },
       "actions": {
         "intervalBaseSeconds": "Action interval: base",
@@ -3510,6 +3609,7 @@
         "techMultSpDefDivisor": "Technique multiplier: Sp. Def divisor",
         "techMultMax": "Technique multiplier: maximum",
         "maxActivationChance": "Maximum activation chance",
+        "spreadChance": "Chance per action that a hit-all move hits them all",
         "defenseFocusMaxBonus": "Defense Focus: max bonus",
         "defenseFocusCap": "Defense Focus: cap"
       },
@@ -3609,6 +3709,14 @@
           "minTrainerLevel": "Ability Capsule: trainer level",
           "unlockGift": "Ability Capsule: given when it unlocks"
         }
+      },
+      "rhythm": {
+        "stepBonus": "Pomodoro rhythm: bonus per cycle",
+        "maxSteps": "Pomodoro rhythm: cycles that add up",
+        "minMinutes": "Pomodoro rhythm: shortest session (min)",
+        "breakStartMinutes": "Pomodoro rhythm: minutes to start the break",
+        "returnMinutes": "Pomodoro rhythm: minutes to come back after the break",
+        "longBreakEvery": "Pomodoro rhythm: long break every N cycles"
       }
     },
     "errors": {
@@ -4240,7 +4348,7 @@
     "title": "Team Energy",
     "out": "Exhausted",
     "nextTarget": "Takes the next counterattack",
-    "wavesNote": "Attacking a wild Pokémon is final, and it strikes back at its attacker (unless it is asleep or paralyzed). If a Ball fails, the counterattack goes to the leader (outlined).",
+    "wavesNote": "Attacking a wild Pokémon is final, and it strikes back at its attacker (unless it is asleep; paralyzed, sometimes). If a Ball fails, the counterattack goes to the leader (outlined).",
     "sessionNote": "Energy at the start of the session. Each action spends a little, and in the waves each Pokémon takes the counterattack of the wild Pokémon it attacks."
   },
   "adminJson": {
@@ -4753,5 +4861,13 @@
     "title": "Game updates",
     "label": "Content update note",
     "gotIt": "Got it"
+  },
+  "rhythm": {
+    "title": "Pomodoro rhythm ×{{n}}",
+    "startBreak": "Start your break in time and finish it: your next session gives +{{pct}} EXP and points.",
+    "duringBreak": "When it ends you have {{min}} min to start the next session and earn +{{pct}} EXP and points.",
+    "comeBack": "Start your next session before time runs out: +{{pct}} EXP and points.",
+    "tooShort": "Pick {{min}} min or more to get the +{{pct}} EXP and points.",
+    "missed": "Time's up: your next session starts a new chain."
   }
 }

@@ -446,6 +446,23 @@ describe('runDue (session-end push)', () => {
     expect(await database.db.select().from(pushSent)).toEqual([])
   })
 
+  it('announces the end of a break once, unless the page already did', async () => {
+    const { push, u } = await setup()
+    const brk = { forSession: 's-b', startedAt: T0 - 5 * MIN, endsAt: T0, minutes: 5 }
+    const put = (patch: object) =>
+      database.db
+        .update(playerDocs)
+        .set({ doc: { ...EMPTY_DOC, player: { profile: { locale: 'en' } } as unknown as GameDoc['player'], breakTimer: { ...brk, ...patch } } })
+        .where(eq(playerDocs.userId, u.id))
+    now = T0 + PUSH_GRACE_MS
+    await put({ notified: true })
+    expect(await push.runDue()).toBe(0)
+    await put({})
+    expect(await push.runDue()).toBe(1)
+    expect(await push.runDue()).toBe(0)
+    expect(sent.map((s) => s.payload)).toEqual([{ type: 'break-end', title: 'Break over!', body: "Collect your team's Energy.", tag: PUSH_TAG, url: '/' }])
+  })
+
   it('a later session of the same user gets its own push', async () => {
     const { push, u } = await setup()
     now = T0 + PUSH_GRACE_MS

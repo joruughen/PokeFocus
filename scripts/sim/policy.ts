@@ -38,6 +38,7 @@ import {
   type SoundProfile,
   type WeatherInput,
   type WhenContext,
+  restedMinutes,
 } from '../../src/engine/index.ts'
 import type { Tally } from './types.ts'
 
@@ -71,7 +72,7 @@ export function buildEnv(
     pausedSeconds,
     friendOverlap: null,
     sessionsEarlierToday: today?.sessions ?? 0,
-    minutesSincePreviousEnd: state.lastSessionEndedAt === null ? null : (startTs - state.lastSessionEndedAt) / MINUTE_MS,
+    minutesSincePreviousEnd: state.lastSessionEndedAt === null ? null : (startTs - state.lastSessionEndedAt) / MINUTE_MS - restedMinutes(state),
     streakDays: streak.current,
     missedDaysBeforeToday: streak.missedDaysBeforeToday,
     yesterdayFirstStartMinute: state.days[addDays(local.dayKey, -1)]?.firstStartMinute ?? null,

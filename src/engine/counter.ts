@@ -2,7 +2,7 @@
  * Wild counterattacks (GDD §11.4). Two triggers, one resolution:
  *  - a failed ball → the wild strikes the **leader** (or the next member with Energy);
  *  - an attack (assigning a damage token, `damage.ts`) → the wild strikes **the attacker**,
- *    unless a status technique worked on it (asleep or paralyzed: no counterattack).
+ *    unless it is asleep (never strikes back) or paralysis stops it (`status.ts` `counterSkip`).
  * Every target-side effect (own counterMiss, counterDamageTaken, counterImmuneType,
  * counterMinHp1, counterReflect, counterStatus, nextThrowBonus) belongs to whoever takes the hit.
  */
@@ -12,6 +12,7 @@ import { evaluateWhen, type WhenContext } from './conditions'
 import type { TypeSlug } from './data-types'
 import { ofKind, passiveEffects, selfStatMult, teamCaptureMods, type TeamCaptureMods } from './effects'
 import { chance, type Rng } from './rng'
+import { NO_MOVE_SOURCE, statusBlock, withStatus } from './status'
 import { bodyTypes, copyTarget, effectiveMember } from './transform'
 import type { CounterResult, EncounterState, OwnedPokemon, PlayerState, WildPokemon } from './state'
 import { computeStats } from './stats'
@@ -154,8 +155,9 @@ export function resolveCounterOn(
       nextWild = { ...nextWild, hpFraction: hp, extraHpLoss: (nextWild.extraHpLoss ?? 0) + counter.reflected }
     }
     for (const { effect: e } of ofKind(active, 'counterStatus')) {
-      if (nextWild.status === null && chance(rng, e.chance)) {
-        nextWild = { ...nextWild, status: e.status }
+      // At most one status, and the type immunities hold (an Electric wild is never paralyzed by Static).
+      if (statusBlock(nextWild, e.status, NO_MOVE_SOURCE, ctx) === null && chance(rng, e.chance)) {
+        nextWild = withStatus(nextWild, e.status)
         counter.statusInflicted = e.status
       }
     }
@@ -176,15 +178,4 @@ export function resolveCounter(
 ): { counter: CounterResult; target: OwnedPokemon; wild: WildPokemon } | null {
   const uid = ballCounterTarget(state)
   return uid ? resolveCounterOn(state, uid, wild, rng, ctx) : null
-}
-
-/**
- * Can this wild strike back at an attacker? Not when a status technique worked on it
- * (Sleep Powder, Hypnosis, Thunder Wave…): asleep or paralyzed wilds never counterattack
- * attackers (GDD §11.4). Draws no random number.
- */
-export function wildCanStrikeBack(wild: Pick<WildPokemon, 'status'>): { ok: true } | { ok: false; why: 'asleep' | 'paralyzed' } {
-  if (wild.status === 'sleep') return { ok: false, why: 'asleep' }
-  if (wild.status === 'paralysis') return { ok: false, why: 'paralyzed' }
-  return { ok: true }
 }

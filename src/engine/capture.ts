@@ -11,10 +11,11 @@ import { toOwnedPokemon } from './individual'
 import { recordMissionEvent } from './missions'
 import { grantTrainerLevelUp, trainerLevelFromExp } from './progression'
 import { chance, type Rng } from './rng'
-import { err, ok, type CounterResult, type PlayerState, type Result, type WildPokemon, type EncounterState } from './state'
+import { err, ok, type Charge, type CounterResult, type PlayerState, type Result, type WildPokemon, type EncounterState } from './state'
+import { moveStatusSource, NO_MOVE_SOURCE, statusBlock, withStatus, type StatusImmunity, type StatusSource } from './status'
 import { ballCovers, rollWild } from './waves'
 
-export { ballCounterTarget, counterDamage, encounterModifiers, resolveCounter, resolveCounterOn, wildCanStrikeBack } from './counter'
+export { ballCounterTarget, counterDamage, encounterModifiers, resolveCounter, resolveCounterOn } from './counter'
 export type { CounterResult } from './state'
 
 export type ThrowBall = BallSlug | 'study-ball'
@@ -271,7 +272,29 @@ function addRoaming(list: PlayerState['roaming'], slug: string, cfg: GameConfig)
   return [...list.filter((r) => r.speciesSlug !== slug), { speciesSlug: slug, sessionsLeft: cfg.encounters.roamingSessions }]
 }
 
-export type ChargeError = 'no_encounter' | 'unknown_charge' | 'wrong_charge_kind' | 'unknown_wild' | 'wild_resolved' | 'wave_passed' | 'already_has_status'
+export type ChargeError =
+  | 'no_encounter'
+  | 'unknown_charge'
+  | 'wrong_charge_kind'
+  | 'unknown_wild'
+  | 'wild_resolved'
+  | 'wave_passed'
+  | 'charge_other_wave'
+  | 'already_has_status'
+  | `status_immune_${StatusImmunity}`
+
+/**
+ * Can charge `c` be used on wave `waveIndex`? Only on the wave of its block while that wave is the current one;
+ * a charge without block (older saves) on the current or a later wave, as before.
+ */
+export function chargeUsableOn(c: Pick<Charge, 'block'>, waveIndex: number, currentWave: number): boolean {
+  return c.block === undefined ? waveIndex >= currentWave : c.block === waveIndex && waveIndex === currentWave
+}
+
+/** The charges the player can use in the current wave (those of its block, plus any older charge without block). */
+export function chargesForWave(enc: Pick<EncounterState, 'charges' | 'currentWave'>): Charge[] {
+  return enc.charges.filter((c) => chargeUsableOn(c, enc.currentWave, enc.currentWave))
+}
 
 function chargeTarget(state: PlayerState, chargeId: string, kind: 'status' | 'reroll', ref: WildRef) {
   const enc = state.encounter
@@ -280,20 +303,38 @@ function chargeTarget(state: PlayerState, chargeId: string, kind: 'status' | 're
   if (!charge) return err('unknown_charge' as const)
   if (charge.kind !== kind) return err('wrong_charge_kind' as const)
   if (ref.waveIndex < enc.currentWave) return err('wave_passed' as const)
+  if (!chargeUsableOn(charge, ref.waveIndex, enc.currentWave)) return err('charge_other_wave' as const)
   const wild = enc.waves[ref.waveIndex]?.wilds[ref.wildIndex]
   if (!wild) return err('unknown_wild' as const)
   if (wild.outcome !== 'pending') return err('wild_resolved' as const)
   return ok({ enc, charge, wild })
 }
 
-/** Use a status charge (sleep/paralysis) on a wild of the current or a later wave. */
-export function applyStatusCharge(state: PlayerState, chargeId: string, ref: WildRef): Result<PlayerState, ChargeError> {
+/** What inflicts a status charge: its technique (type, powder), or nothing for an ability (e.g. Static). */
+export function chargeStatusSource(state: PlayerState, charge: Pick<Charge, 'source' | 'sourceUid'>, ctx: EngineContext = defaultContext()): StatusSource {
+  return state.pokemon[charge.sourceUid]?.ability === charge.source ? NO_MOVE_SOURCE : moveStatusSource(charge.source, ctx)
+}
+
+/** Why status charge `charge` cannot go on this wild (it already has a status, or it is immune); null = it can. */
+export function chargeBlock(state: PlayerState, charge: Charge, wild: WildPokemon, ctx: EngineContext = defaultContext()): StatusImmunity | 'has_status' | null {
+  if (charge.kind !== 'status' || !charge.status) return null
+  return statusBlock(wild, charge.status, chargeStatusSource(state, charge, ctx), ctx)
+}
+
+/**
+ * Use a status charge (sleep/paralysis/poison/bad poison) on a wild of its wave. Applying a charge is not an
+ * attack: it never draws a counterattack nor passes a turn. Refused when the wild already has a status or is
+ * immune (GDD §11.4: Electric never paralyzed, Thunder Wave not on Ground, powders not on Grass, Poison/Steel
+ * never poisoned).
+ */
+export function applyStatusCharge(state: PlayerState, chargeId: string, ref: WildRef, ctx: EngineContext = defaultContext()): Result<PlayerState, ChargeError> {
   const r = chargeTarget(state, chargeId, 'status', ref)
   if (!r.ok) return r
   const { enc, charge, wild } = r.value
-  // A wild that is already asleep/paralyzed would waste the charge.
-  if (wild.status) return err('already_has_status')
-  const next = replaceWild(enc, ref, { ...wild, status: charge.status ?? null })
+  const block = chargeBlock(state, charge, wild, ctx)
+  if (block === 'has_status') return err('already_has_status')
+  if (block) return err(`status_immune_${block}`)
+  const next = replaceWild(enc, ref, charge.status ? withStatus(wild, charge.status) : wild)
   return ok({ ...state, encounter: { ...next, charges: enc.charges.filter((c) => c.id !== chargeId) } })
 }
 
@@ -305,7 +346,7 @@ export function rerollWild(state: PlayerState, chargeId: string, ref: WildRef, r
   const wave = enc.waves[ref.waveIndex]
   if (!wave) return err('unknown_wild')
   // The new wild takes the damage aimed at its slot (in manual mode: the tokens assigned to it).
-  const hits = wave.hits ? effectiveHits(wave) : undefined
+  const hits = wave.hits ? effectiveHits(wave, ctx) : undefined
   const fresh = rollWild(rng, { waveIndex: ref.waveIndex, gen: enc.gen, activeConditionTypes: wave.activeConditionTypes, contributions: wave.contributions, hits, slot: ref.wildIndex, env: enc.env }, ctx)
   let next = replaceWild(enc, ref, fresh)
   let inventory = state.inventory
@@ -320,8 +361,8 @@ export function rerollWild(state: PlayerState, chargeId: string, ref: WildRef, r
 }
 
 /**
- * Move to the next wave. An unused Study Ball is lost; uncaught legendaries
- * of the wave left behind become roaming. After the last wave the encounter ends.
+ * Move to the next wave. An unused Study Ball is lost, and so are the unused charges of that wave;
+ * uncaught legendaries of the wave left behind become roaming. After the last wave the encounter ends.
  */
 export function advanceWave(state: PlayerState, ctx: EngineContext = defaultContext()): PlayerState {
   const enc = state.encounter
@@ -335,7 +376,9 @@ export function advanceWave(state: PlayerState, ctx: EngineContext = defaultCont
   if (cur) for (const w of cur.wilds) if (w.outcome === 'pending' && w.isLegendary) roaming = addRoaming(roaming, w.speciesSlug, ctx.config)
   const nextIndex = enc.currentWave + 1
   if (nextIndex >= enc.waves.length) return { ...state, roaming, encounter: null }
-  return { ...state, roaming, encounter: { ...enc, waves, currentWave: nextIndex } }
+  // Charges of the wave left behind are lost unused (they belong to their 25-min block, like damage tokens).
+  const charges = enc.charges.filter((c) => c.block === undefined || c.block >= nextIndex)
+  return { ...state, roaming, encounter: { ...enc, waves, currentWave: nextIndex, charges } }
 }
 
 /** End the encounter now (remaining waves are skipped, charges expire). */

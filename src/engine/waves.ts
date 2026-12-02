@@ -194,6 +194,24 @@ export function damageFromHits(
   return dmg
 }
 
+/**
+ * Spread hits reach every wild of the wave (GDD §7.1): each `spread` hit becomes one hit per slot `0..wilds−1`,
+ * × `capture.spreadMult` when the wave has 2+ wilds (the games' spread modifier; alone, ×1). Other hits unchanged.
+ */
+export function expandSpreadHits(hits: readonly WaveHit[], wilds: number, cfg: GameConfig): WaveHit[] {
+  if (!hits.some((h) => h.spread)) return hits as WaveHit[]
+  const mult = wilds >= 2 ? cfg.capture.spreadMult : 1
+  const out: WaveHit[] = []
+  for (const h of hits) {
+    if (!h.spread) {
+      out.push(h)
+      continue
+    }
+    for (let slot = 0; slot < wilds; slot++) out.push({ ...h, target: slot, units: h.units * mult, unitsVsLegendary: h.unitsVsLegendary * mult })
+  }
+  return out
+}
+
 /** Legacy damage model (encounters saved before WaveHit): Σ energy · effectiveness. */
 export function computeDamage(contributions: readonly EnergyContribution[], wildTypes: readonly TypeSlug[], legendary: boolean, chart: TypeChart): number {
   let dmg = 0

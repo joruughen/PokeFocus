@@ -15,6 +15,14 @@
     "dailyFullRewardMinutes": 360,
     "dailyHalfRewardMinutes": 600
   },
+  "rhythm": {
+    "stepBonus": 0.05,
+    "maxSteps": 3,
+    "minMinutes": 25,
+    "breakStartMinutes": 10,
+    "returnMinutes": 10,
+    "longBreakEvery": 4
+  },
   "focus": {
     "screenshotsPerSession": 1,
     "screenshotWindow": [
@@ -46,6 +54,7 @@
     "techMultSpDefDivisor": 100,
     "techMultMax": 2,
     "maxActivationChance": 0.4,
+    "spreadChance": 0.08,
     "defenseFocusMaxBonus": 0.1,
     "defenseFocusCap": 200
   },
@@ -81,6 +90,7 @@
     "costLevelDivisor": 45,
     "dailyResetHour": 5,
     "breakRecoverPct": 0.1,
+    "breakRecoverStepPct": 0.05,
     "boxRecoverPctPerHour": 0.1
   },
   "rewards": {
@@ -259,8 +269,15 @@
     "statusMult": {
       "sleep": 2.5,
       "paralysis": 1.5,
+      "poison": 1.5,
+      "toxic": 1.5,
       "none": 1
     },
+    "paralysisSkipCounter": 0.25,
+    "poisonChancePerAttack": 0.1,
+    "spreadMult": 0.75,
+    "poisonPerTurn": 0.125,
+    "toxicPerTurnStep": 0.0625,
     "counter": {
       "basePct": 0.08,
       "levelExponent": 0.5,
@@ -292,7 +309,7 @@
       "amount": 1,
       "leaderBonus": 1,
       "minMinutes": 25,
-      "perDay": 3
+      "dailyCap": 10
     },
     "levelCaps": [
       {

@@ -144,7 +144,10 @@ function DexEntry({ slug, state, owned, trainerLevel, known }: { slug: string; s
             {!hidden && <p className="text-sm text-mist-300">{pick(sp.genus, names.lng)}</p>}
           </div>
           {hidden ? (
-            <p className="text-mist-300">{t('dex.unknownBody')}</p>
+            <>
+              <p className="text-mist-300">{t('dex.unknownBody')}</p>
+              <SpawnLine slug={slug} trainerLevel={trainerLevel} />
+            </>
           ) : (
             <>
               <div className="flex flex-wrap gap-1.5">

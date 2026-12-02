@@ -106,7 +106,8 @@ export interface GameState extends GameDoc {
   applyStatus: (chargeId: string, ref: WildRef) => Promise<GameActionError | null>
   reroll: (chargeId: string, ref: WildRef) => Promise<GameActionError | null>
   /** Attack: send a member's damage to a wild (irreversible; the wild strikes back). */
-  assignDamage: (waveIndex: number, uid: string, wildIndex: number) => Promise<GameActionError | null>
+  /** Send the member's damage token of `attackType` to a wild (one attack per type token). */
+  assignDamage: (waveIndex: number, uid: string, attackType: TypeSlug, wildIndex: number) => Promise<GameActionError | null>
   autoAssignDamage: (waveIndex: number) => Promise<GameActionError | null>
   setAutoDamage: (value: boolean) => Promise<GameActionError | null>
   nextWave: () => Promise<GameActionError | null>
@@ -281,8 +282,10 @@ export const useGame = create<GameState>()((set, get) => {
     markNotified: async () => {
       // Local flag first so the watcher (which runs 4×/s) asks only once; the server confirms it.
       const timer = timerOf(get())
-      if (!timer || timer.notified) return
-      set({ timer: { ...timer, notified: true } })
+      const brk = get().breakTimer
+      if (timer && !timer.notified) set({ timer: { ...timer, notified: true } })
+      else if (!timer && brk && !brk.notified) set({ breakTimer: { ...brk, notified: true } })
+      else return
       await dispatch({ type: 'markNotified' }, { background: true })
     },
     claim: async () => {
@@ -311,7 +314,7 @@ export const useGame = create<GameState>()((set, get) => {
     },
     applyStatus: async (chargeId, ref) => errOf(await dispatch({ type: 'applyStatus', chargeId, ref })),
     reroll: async (chargeId, ref) => errOf(await dispatch({ type: 'reroll', chargeId, ref })),
-    assignDamage: async (waveIndex, uid, wildIndex) => errOf(await dispatch({ type: 'assignDamage', waveIndex, uid, wildIndex })),
+    assignDamage: async (waveIndex, uid, attackType, wildIndex) => errOf(await dispatch({ type: 'assignDamage', waveIndex, uid, attackType, wildIndex })),
     autoAssignDamage: async (waveIndex) => errOf(await dispatch({ type: 'autoAssignDamage', waveIndex })),
     setAutoDamage: async (value) => errOf(await dispatch({ type: 'setAutoDamage', value })),
     nextWave: async () => errOf(await dispatch({ type: 'nextWave' })),

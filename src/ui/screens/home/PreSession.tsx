@@ -28,6 +28,7 @@ import { streakStatus } from '../profile/profileModel'
 import { hrefTo } from '../../router'
 import { AutoDamageToggle } from './AutoDamageToggle'
 import { BreakOffer, useBreakOffer } from './Break'
+import { ComeBackRhythm } from './ComeBackRhythm'
 import { PendingBanner } from '../box/PendingCaptureDialog'
 import { Checklist } from './Checklist'
 import { GroupStudyPanel } from './GroupStudy'
@@ -219,6 +220,7 @@ export function PreSession() {
               </p>
             )}
 
+            <ComeBackRhythm minutes={minutes} />
             <StartRow minutes={minutes} busy={busy} inGroup={inGroup} onStart={() => void onStart()} />
           </div>
         </Panel>

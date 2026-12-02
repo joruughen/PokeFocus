@@ -27,8 +27,8 @@ function study(state: PlayerState, minutes: number, startedAt = T0, c = ctx, see
 }
 
 describe('partner candies (GDD §12.2)', () => {
-  it('config: 1 candy per team line, leader 2, 25 min, up to 3 times a day', () => {
-    expect(ctx.config.progression.studyCandy).toEqual({ amount: 1, leaderBonus: 1, minMinutes: 25, perDay: 3 })
+  it('config: 1 candy per team line, leader 2, 25 min, at most 10 per line a day', () => {
+    expect(ctx.config.progression.studyCandy).toEqual({ amount: 1, leaderBonus: 1, minMinutes: 25, dailyCap: 10 })
   })
 
   it('gives the leader line 2 and every other distinct line 1; duplicates of a line count once', () => {
@@ -63,36 +63,42 @@ describe('partner candies (GDD §12.2)', () => {
     expect(short.result.valid).toBe(true)
     expect(short.state.candies.chains).toEqual({})
     expect(short.events.some((e) => e.type === 'studyCandy')).toBe(false)
-    expect(short.state.days['2026-11-03']?.candySessions).toBeUndefined()
+    expect(short.state.days['2026-11-03']?.candyByLine).toBeUndefined()
     // The 25-min one right after still pays.
     const long = study(short.state, 25, T0 + 60 * MIN)
     expect(long.state.candies.chains[chain('charmander')]).toBe(2)
   })
 
-  it('only the first 3 qualifying sessions of the day pay; the next day pays again', () => {
-    const a = study(team(), 25)
-    const b = study(a.state, 25, T0 + 60 * MIN)
-    const c = study(b.state, 25, T0 + 120 * MIN)
-    const d = study(c.state, 25, T0 + 180 * MIN)
-    expect(c.state.candies.chains[chain('charmander')]).toBe(6)
-    expect(c.state.days['2026-11-03']?.candySessions).toBe(3)
-    expect(d.events.some((e) => e.type === 'studyCandy')).toBe(false)
-    expect(d.state.candies.chains[chain('charmander')]).toBe(6)
-    expect(d.state.days['2026-11-03']?.candySessions).toBe(3)
-    const e = study(d.state, 25, T0 + 24 * 60 * MIN)
-    expect(e.state.candies.chains[chain('charmander')]).toBe(8)
-    expect(e.state.candies.chains[chain('pidgey')]).toBe(4)
+  it('each line stops at 10 a day: the leader after 5 sessions, the others after 10; the next day pays again', () => {
+    let state = team()
+    const run = (i: number) => {
+      const r = study(state, 25, T0 + i * 40 * MIN)
+      state = r.state
+      return r.events.flatMap((e) => (e.type === 'studyCandy' ? e.grants : []))
+    }
+    for (let i = 0; i < 5; i++) run(i)
+    expect(state.candies.chains[chain('charmander')]).toBe(10)
+    expect(state.candies.chains[chain('pidgey')]).toBe(5)
+    expect(run(5).map((g) => g.chainId)).not.toContain(chain('charmander'))
+    for (let i = 6; i < 10; i++) run(i)
+    expect(state.candies.chains[chain('charmander')]).toBe(10)
+    expect(state.candies.chains[chain('pidgey')]).toBe(10)
+    expect(run(10)).toEqual([])
+    expect(state.days['2026-11-03']?.candyByLine?.[chain('squirtle')]).toBe(10)
+    run(36) // the next day
+    expect(state.candies.chains[chain('charmander')]).toBe(12)
+    expect(state.candies.chains[chain('pidgey')]).toBe(11)
   })
 
-  it('perDay is configurable: with 2, the second session pays and the third does not', () => {
-    const c2 = createEngineContext({ config: { progression: { studyCandy: { perDay: 2 } } } })
-    const a = study(team(), 25, T0, c2)
-    const b = study(a.state, 25, T0 + 60 * MIN, c2)
-    const c = study(b.state, 25, T0 + 120 * MIN, c2)
-    expect(a.state.candies.chains[chain('charmander')]).toBe(2)
-    expect(b.state.candies.chains[chain('charmander')]).toBe(4)
-    expect(c.state.candies.chains[chain('charmander')]).toBe(4)
-    expect(c.state.days['2026-11-03']?.candySessions).toBe(2)
+  it('dailyCap is configurable and the last grant is cut to what is left', () => {
+    const c3 = createEngineContext({ config: { progression: { studyCandy: { dailyCap: 3 } } } })
+    const a = study(team(), 25, T0, c3)
+    const b = study(a.state, 25, T0 + 60 * MIN, c3)
+    const lead = b.events.flatMap((e) => (e.type === 'studyCandy' ? e.grants : [])).find((g) => g.leader)
+    expect(lead).toMatchObject({ amount: 1, today: 3 })
+    const c = study(b.state, 25, T0 + 120 * MIN, c3)
+    expect(c.state.candies.chains[chain('charmander')]).toBe(3)
+    expect(c.state.candies.chains[chain('pidgey')]).toBe(3)
   })
 
   it('amounts are configurable and 0/0 turns the feature off', () => {

@@ -40,6 +40,7 @@ export function SessionWatcher() {
       const b = s.breakTimer
       if (b && tNow >= b.endsAt && !breaksNotified.has(b.forSession) && isLeaderTab()) {
         breaksNotified.add(b.forSession)
+        if (!b.notified) void s.markNotified()
         chime()
         notify(t('break.doneTitle'), t('break.doneBody'))
         if (document.hidden) document.title = t('break.tabTitle')

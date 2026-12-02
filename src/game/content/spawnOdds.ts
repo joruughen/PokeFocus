@@ -9,7 +9,8 @@
  * with NEUTRAL conditions: no live spawn rules and no events (`ctx.spawn` and
  * `ctx.events` ignored), hour 12 and clear weather, and no per-session factors
  * (no active condition types, sound profile, team types or long-session
- * boost). Real encounters move around it: today's conditions favour some types
+ * boost). Only an admin rule that turns a species off (`enabled: false`) is honoured: it has no odds to show.
+ * Real encounters move around it: today's conditions favour some types
  * (×2), the team and the sound a little, some species need an hour or
  * weather, and live events change it. It is a guide, not a promise.
  *
@@ -43,6 +44,8 @@ export type BaseSpawn =
   /** Its evolution stage does not appear in the player's league yet (GDD §10.2); `league` = the first one that offers it. */
   | { kind: 'fromLeague'; league: LeagueId }
   | { kind: 'evolution' }
+  /** The live content (admin spawn rule) switched the species off: it does not come up in waves right now. */
+  | { kind: 'disabled' }
   /** `fromLeague`: legendaries do not appear in the player's league; the first league where they do. */
   | { kind: 'legendary'; chance: number; minLevel: number; count: number; fromLeague?: LeagueId }
 
@@ -108,6 +111,8 @@ export function canAppearAt(reach: SpawnReach, trainerLevel: number): boolean {
 export function baseSpawn(ctx: EngineContext, slug: string, trainerLevel: number, rank?: Rank): BaseSpawn | null {
   const sp = ctx.speciesBySlug.get(slug)
   if (!sp) return null
+  // The one live rule that is not an odds tweak but a yes/no: a species the admin turned off cannot be a wild.
+  if (ctx.spawn.get(slug)?.enabled === false) return { kind: 'disabled' }
   const stages = rank ? stageWeightsForRank(rank, ctx.config) : null
   if (isLegendarySpecies(sp)) {
     const e = ctx.config.encounters

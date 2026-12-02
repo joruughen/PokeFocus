@@ -196,8 +196,8 @@
   },
   "thunder-wave": {
     "category": "activable",
-    "baseChance": 0.08,
-    "limitPerSession": 2,
+    "baseChance": 0.12,
+    "limitPerSession": 3,
     "effects": [
       {
         "kind": "wildStatus",
@@ -205,23 +205,53 @@
       }
     ],
     "description": {
-      "es": "Paraliza a un salvaje que elijas (×1.5 a la captura).",
-      "en": "Paralyzes a wild Pokémon of your choice (×1.5 catch rate)."
+      "es": "Paraliza a un salvaje que elijas (×1.5 a la captura; un 25 % de las veces no contraataca).",
+      "en": "Paralyzes a wild Pokémon of your choice (×1.5 catch rate; 25% of the time it skips its counterattack)."
     }
   },
   "stun-spore": {
+    "category": "activable",
+    "baseChance": 0.12,
+    "limitPerSession": 3,
+    "effects": [
+      {
+        "kind": "wildStatus",
+        "status": "paralysis"
+      }
+    ],
+    "description": {
+      "es": "Paraliza a un salvaje que elijas (×1.5 a la captura; un 25 % de las veces no contraataca).",
+      "en": "Paralyzes a wild Pokémon of your choice (×1.5 catch rate; 25% of the time it skips its counterattack)."
+    }
+  },
+  "poison-powder": {
     "category": "activable",
     "baseChance": 0.08,
     "limitPerSession": 2,
     "effects": [
       {
         "kind": "wildStatus",
-        "status": "paralysis"
+        "status": "poison"
       }
     ],
     "description": {
-      "es": "Paraliza a un salvaje que elijas (×1.5 a la captura).",
-      "en": "Paralyzes a wild Pokémon of your choice (×1.5 catch rate)."
+      "es": "Envenena a un salvaje que elijas (×1.5 a la captura; pierde 1/8 de sus PS en cada turno).",
+      "en": "Poisons a wild Pokémon of your choice (×1.5 catch rate; it loses 1/8 of its HP every turn)."
+    }
+  },
+  "toxic": {
+    "category": "activable",
+    "baseChance": 0.06,
+    "limitPerSession": 2,
+    "effects": [
+      {
+        "kind": "wildStatus",
+        "status": "toxic"
+      }
+    ],
+    "description": {
+      "es": "Envenena gravemente a un salvaje que elijas (×1.5 a la captura; pierde 1/16 de sus PS en el primer turno, 2/16 en el segundo…).",
+      "en": "Badly poisons a wild Pokémon of your choice (×1.5 catch rate; it loses 1/16 of its HP on the first turn, 2/16 on the second…)."
     }
   },
   "roar": {
@@ -689,8 +719,8 @@
   },
   "glare": {
     "category": "activable",
-    "baseChance": 0.08,
-    "limitPerSession": 2,
+    "baseChance": 0.12,
+    "limitPerSession": 3,
     "effects": [
       {
         "kind": "wildStatus",
@@ -698,8 +728,8 @@
       }
     ],
     "description": {
-      "es": "Paraliza a un salvaje que elijas (×1.5 a la captura).",
-      "en": "Paralyzes a wild Pokémon of your choice (×1.5 capture)."
+      "es": "Paraliza a un salvaje que elijas (×1.5 a la captura; un 25 % de las veces no contraataca).",
+      "en": "Paralyzes a wild Pokémon of your choice (×1.5 catch rate; 25% of the time it skips its counterattack)."
     }
   },
   "soft-boiled": {

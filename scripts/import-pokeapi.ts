@@ -159,6 +159,8 @@ interface ApiMove {
   names: ApiName[]
   effect_entries: { short_effect: string; language: { name: string } }[]
   flavor_text_entries: { flavor_text: string; language: { name: string }; version_group: { name: string } }[]
+  meta: { ailment: { name: string } | null; ailment_chance: number } | null
+  target: { name: string } | null
 }
 interface ApiAbility {
   id: number
@@ -618,6 +620,24 @@ function shortEffect(entries: { short_effect: string; language: { name: string }
   return { en: text }
 }
 
+/**
+ * The status a move inflicts (`meta.ailment`), only for the statuses PokeFocus models. "Badly poisons" moves
+ * (Toxic, Poison Fang) are `toxic`: PokeAPI lists them as plain poison. `chance` is the secondary-effect chance
+ * of a damage move (0 = the status is the main effect).
+ */
+function moveAilment(m: ApiMove): Move['ailment'] {
+  const name = m.meta?.ailment?.name
+  if (name !== 'sleep' && name !== 'paralysis' && name !== 'poison') return undefined
+  const badly = name === 'poison' && m.effect_entries.some((e) => e.language.name === 'en' && /badly poison/i.test(e.short_effect))
+  return { status: badly ? 'toxic' : name, chance: (m.meta?.ailment_chance ?? 0) / 100 }
+}
+
+/** A move that hits every foe in a double battle (`Move.target`, a spread move in PokeFocus); undefined = single target. */
+function moveSpreadTarget(m: ApiMove): Move['target'] {
+  const t = m.target?.name
+  return t === 'all-opponents' || t === 'all-other-pokemon' ? t : undefined
+}
+
 async function buildMoves(slugs: string[], groupRank: Rank): Promise<Move[]> {
   const moves = await Promise.all(slugs.map((slug) => api<ApiMove>(`move/${slug}`)))
   return moves
@@ -632,6 +652,8 @@ async function buildMoves(slugs: string[], groupRank: Rank): Promise<Move[]> {
         damageClass,
         accuracy: m.accuracy,
         shortEffect: shortEffect(m.effect_entries, m.effect_chance, `move ${m.name}`),
+        ...(moveAilment(m) ? { ailment: moveAilment(m) } : {}),
+        ...(moveSpreadTarget(m) ? { target: moveSpreadTarget(m) } : {}),
         flavorText: partialFlavor(m.flavor_text_entries, (e) => e.version_group.name, groupRank),
       }
     })

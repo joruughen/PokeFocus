@@ -16,7 +16,18 @@ const pct = (f: number, lng: string) => new Intl.NumberFormat(lng, { style: 'per
  * that Pokémon: when it triggers and with what probability. All numbers come
  * from the engine (`techniqueOutlook`, `abilityOutlook`).
  */
-export function KindTip({ kind, outlook, pokemonName }: { kind: TechniqueKind; outlook?: TechniqueOutlook | PassiveOutlook | null; pokemonName?: string }) {
+export function KindTip({
+  kind,
+  outlook,
+  pokemonName,
+  spread,
+}: {
+  kind: TechniqueKind
+  outlook?: TechniqueOutlook | PassiveOutlook | null
+  pokemonName?: string
+  /** A spread damage move (Damage + Activable): also explain the hit on every wild. */
+  spread?: boolean
+}) {
   const { t, i18n } = useTranslation()
   const lng = i18n.language
   const names = useNames()
@@ -36,6 +47,10 @@ export function KindTip({ kind, outlook, pokemonName }: { kind: TechniqueKind; o
     lines.push(pace(o.pace))
     if (o.share < 1) lines.push(t('technique.tip.damage.share', { count: Math.round(1 / o.share), pct: fmtPct(o.share, lng) }))
     lines.push(t('technique.tip.damage.wave', { energy: num(o.energyPerWave, lng) }))
+    if (o.spread) {
+      lines.push(<strong key="s">{t('technique.tip.spread.chance', { pct: pct(o.spread.chance, lng), mult: num(o.spread.mult, lng, 2) })}</strong>)
+      lines.push(t('technique.tip.spread.perWave', { n: num(o.spread.perWave, lng) }))
+    }
     lines.push(t('technique.tip.damage.why', { min: Math.round(cfg.capture.minHpFraction * 100) }))
     lines.push(
       t('technique.tip.damage.counter', {
@@ -82,6 +97,7 @@ export function KindTip({ kind, outlook, pokemonName }: { kind: TechniqueKind; o
   return (
     <span className="flex flex-col gap-1.5">
       <span>{t(`technique.kindHelp.${kind}`)}</span>
+      {(spread || (outlook?.kind === 'damage' && outlook.spread)) && <span>{t('technique.kindHelp.spread', { pct: pct(cfg.actions.spreadChance, lng), mult: num(cfg.capture.spreadMult, lng, 2) })}</span>}
       {lines.length > 0 && (
         <>
           <span className="font-display text-base">{t('technique.tip.withName', { name: pokemonName ?? '' })}</span>

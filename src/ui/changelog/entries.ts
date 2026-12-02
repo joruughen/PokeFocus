@@ -29,6 +29,69 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.20.0',
+    date: '2026-12-02',
+    title: { es: 'Estados como en los juegos, ataques a todos y fichas por tipo', en: 'Game-like statuses, spread moves and per-type tokens' },
+    items: [
+      { kind: 'new', text: { es: 'Veneno: los ataques de tipo Veneno pueden envenenar al salvaje que golpean, y un salvaje envenenado pierde vida en cada turno (cada ataque de tu equipo en esa oleada). Tóxico y Polvo Veneno pasan a ser técnicas activables, como Somnífero.', en: 'Poison: Poison-type attacks can poison the wild they hit, and a poisoned wild loses HP every turn (each attack of your team in that wave). Toxic and Poison Powder become activable techniques, like Sleep Powder.' } },
+      { kind: 'new', text: { es: 'Ataques a todos (Terremoto, Surf, Onda Ígnea…): siguen haciendo daño normal y a veces se activan y golpean a todos los salvajes de la oleada. Se muestran como «Daño + Activable».', en: 'Spread moves (Earthquake, Surf, Heat Wave…): they still deal normal damage and sometimes activate to hit every wild of the wave. They show as «Damage + Activable».' } },
+      { kind: 'improved', text: { es: 'Las fichas de daño van separadas por tipo: puedes mandar el Fuego de tu Charmander a un salvaje y su golpe Normal a otro. Cada ficha es un ataque y recibe su contraataque.', en: "Damage tokens are split by type: you can send your Charmander's Fire to one wild and its Normal hit to another. Each token is an attack and gets its counterattack." } },
+      { kind: 'improved', text: { es: 'Parálisis y sueño: la parálisis se activa más a menudo, pero un salvaje paralizado solo deja de contraatacar 1 de cada 4 veces; dormido nunca contraataca. Inmunidades como en los juegos: Eléctrico no se paraliza, Onda Trueno no afecta a Tierra, los polvos no afectan a Planta y Veneno y Acero no se envenenan.', en: 'Paralysis and sleep: paralysis triggers more often, but a paralyzed wild only skips its counterattack 1 time in 4; asleep it never strikes back. Immunities as in the games: Electric cannot be paralyzed, Thunder Wave does not affect Ground, powders do not affect Grass and Poison and Steel cannot be poisoned.' } },
+      { kind: 'improved', text: { es: 'Nueva ventana «Ver técnicas» en la ficha de cada Pokémon: todas sus técnicas ordenadas, cuántas conoce de las posibles y por qué le faltan las demás (nivel, MT o la suerte de ese Pokémon).', en: "New «See techniques» window in each Pokémon's sheet: all its techniques in order, how many of the possible ones it knows and why it lacks the rest (level, TM or that Pokémon's luck)." } },
+      { kind: 'improved', text: { es: 'La Pokédex muestra la probabilidad de aparición de todas las especies, también las que aún no has visto.', en: "The Pokédex shows the spawn chance of every species, including the ones you haven't seen yet." } },
+      { kind: 'fixed', text: { es: 'En sesiones largas, cada técnica activada solo se puede usar en la oleada de los 25 minutos en que se activó, como el daño.', en: 'In long sessions, each activated technique can only be used in the wave of the 25 minutes it activated in, like damage.' } },
+    ],
+  },
+  {
+    version: '0.19.0',
+    date: '2026-12-02',
+    title: { es: 'Ritmo pomodoro: descansar y volver tiene premio', en: 'Pomodoro rhythm: resting and coming back pays off' },
+    items: [
+      {
+        kind: 'new',
+        text: {
+          es: 'Ritmo pomodoro: si completas el descanso y empiezas la siguiente sesión en los 10 minutos tras terminarlo, esa sesión da +5 % de EXP y puntos. Cada ciclo seguido suma otro 5 %, hasta +15 %. Una cuenta atrás te avisa del tiempo que te queda, y al acabar el descanso suena el aviso (y llega una notificación si tienes la página cerrada).',
+          en: 'Pomodoro rhythm: finish your break and start the next session within 10 minutes of its end, and that session gives +5 % EXP and points. Each cycle in a row adds another 5 %, up to +15 %. A countdown shows the time left, and when the break ends you hear the chime (and get a notification if the page is closed).',
+        },
+      },
+      {
+        kind: 'improved',
+        text: {
+          es: 'Los descansos largos curan más: +10 % de Energía con 5 minutos, +15 % con 10 y +20 % con 15. Una sesión de 25 min se gana el de 5, una de 50 el de 10 y una de 75 o más el de 15; cada 4 ciclos seguidos toca descanso largo.',
+          en: 'Longer breaks heal more: +10 % Energy for 5 minutes, +15 % for 10 and +20 % for 15. A 25-minute session earns the 5-minute one, a 50-minute one the 10 and 75 minutes or more the 15; every 4 cycles in a row you get a long break.',
+        },
+      },
+      {
+        kind: 'improved',
+        text: {
+          es: 'Los caramelos de compañero ahora llegan en cada sesión de 25 min o más, hasta 10 al día por línea: el líder llega al tope en 5 sesiones y el resto del equipo en 10. En los resultados ves cuántos lleva hoy cada línea.',
+          en: 'Partner candies now come with every session of 25 min or more, up to 10 a day per line: the leader reaches the cap in 5 sessions and the rest of the team in 10. The results show how many each line has today.',
+        },
+      },
+      {
+        kind: 'improved',
+        text: {
+          es: 'El tipo Eléctrico ya no pierde su bonus por descansar: los minutos de un descanso completo no cuentan para su «15 minutos después de la anterior».',
+          en: 'The Electric type no longer loses its bonus when you rest: the minutes of a finished break do not count toward its "15 minutes after the last one".',
+        },
+      },
+    ],
+  },
+  {
+    version: '0.18.3',
+    date: '2026-12-01',
+    title: { es: 'Rankings con todos los rangos por defecto', en: 'Leaderboards show all ranks by default' },
+    items: [
+      {
+        kind: 'improved',
+        text: {
+          es: 'Al abrir la Liga, los rankings muestran todos los rangos a la vez. Si quieres ver solo uno (el tuyo u otro), lo eliges en el selector de rango.',
+          en: 'When you open the League, the leaderboards show all ranks at once. If you want just one (yours or another), pick it in the rank selector.',
+        },
+      },
+    ],
+  },
+  {
     version: '0.18.2',
     date: '2026-12-01',
     title: { es: 'Caramelos de compañero hasta 3 veces al día', en: 'Partner candies up to 3 times a day' },

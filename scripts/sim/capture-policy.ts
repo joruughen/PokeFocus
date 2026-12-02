@@ -6,6 +6,8 @@ import {
   advanceWave,
   applyStatusCharge,
   assignDamage,
+  chargeBlock,
+  chargesForWave,
   autoAssignDamage,
   computeStats,
   damageTokens,
@@ -22,6 +24,7 @@ import {
   wildLevelRange,
   type BallSlug,
   type Wave,
+  type WildStatus,
   type EngineContext,
   type PlayerState,
   type Rng,
@@ -37,17 +40,19 @@ import type { LegendaryEncounter, Tally } from './types.ts'
  * - `concentrate-valuable`: every token on one wild: legendary > shiny > species not caught yet > highest level.
  * - `type-smart`: each token on the wild it damages most (absolute damage, type effectiveness included).
  * - `concentrate-status`: a skilled concentrator: every token on the most valuable wild that the Study
- *   Ball will not take anyway, the best status charge (sleep first) on that same wild, and sleep /
- *   paralysis charges kept for a legendary or shiny of a later wave of the encounter.
+ *   Ball will not take anyway, and the best status charge (sleep first) on a legendary / shiny of the wave
+ *   or on that same wild. Charges belong to the wave of their 25-min block, so none is kept for later.
  * - `smart`: a realistic good player: `concentrate-status` when the wave has a legendary, a shiny or a
- *   species not caught yet; otherwise the "Auto" split (status charges are still kept for later targets).
+ *   species not caught yet; otherwise the "Auto" split.
  * - `best-ev`: an upper bound for skill: tokens one by one (biggest first) on the wild where they add the
  *   most expected captured value (value × P(caught before it flees)), status handled as `concentrate-status`.
  */
 export type DamagePolicy = 'auto' | 'concentrate-valuable' | 'type-smart' | 'concentrate-status' | 'smart' | 'best-ev'
 export const DAMAGE_POLICIES: readonly DamagePolicy[] = ['auto', 'concentrate-valuable', 'type-smart', 'concentrate-status', 'smart', 'best-ev']
-/** Policies that aim status charges at the concentration target and keep them for later legendaries / shinies. */
+/** Policies that aim status charges at the prizes of the wave and the concentration target. */
 const STATUS_SMART: ReadonlySet<DamagePolicy> = new Set(['concentrate-status', 'smart', 'best-ev'])
+/** Which status charge the policy spends first: the strongest catch bonus / counter protection. */
+const STATUS_ORDER: readonly WildStatus[] = ['sleep', 'toxic', 'paralysis', 'poison']
 
 export interface CaptureCtx {
   /** Damage split policy (default `auto`). */
@@ -115,7 +120,6 @@ export function playEncounter(state: PlayerState, c: CaptureCtx): PlayerState {
   while (s.encounter) {
     const enc = s.encounter
     const wi = enc.currentWave
-    const last = wi === enc.waves.length - 1
     if (wi === 0) {
       c.tally.statusCharges += enc.charges.filter((x) => x.kind === 'status').length
       c.tally.rerollCharges += enc.charges.filter((x) => x.kind === 'reroll').length
@@ -125,14 +129,14 @@ export function playEncounter(state: PlayerState, c: CaptureCtx): PlayerState {
     const statusFirst = !STATUS_SMART.has(c.damagePolicy ?? 'auto')
     if (statusFirst) {
       s = useRerolls(s, wi, c)
-      s = useStatuses(s, wi, last, c, -1)
+      s = useStatuses(s, wi, c, -1)
     }
     const alloc = allocateDamage(s, wi, c)
     s = alloc.state
     registerWave(s, wi, c)
     if (!statusFirst) {
       s = useRerolls(s, wi, c)
-      s = useStatuses(s, wi, last, c, alloc.target)
+      s = useStatuses(s, wi, c, alloc.target)
     }
     s = throwStudyBall(s, wi, c)
     s = throwRest(s, wi, c)
@@ -196,7 +200,7 @@ function allocateDamage(state: PlayerState, wi: number, c: CaptureCtx): { state:
   let target = -1
   const assignAll = (to: number) => {
     for (const tk of damageTokens(wave)) {
-      const r = assignDamage(s, { waveIndex: wi, uid: tk.uid, wildIndex: to }, c.rng, c.ctx)
+      const r = assignDamage(s, { waveIndex: wi, uid: tk.uid, type: tk.type, wildIndex: to }, c.rng, c.ctx)
       if (r.ok) s = r.value
     }
   }
@@ -214,13 +218,13 @@ function allocateDamage(state: PlayerState, wi: number, c: CaptureCtx): { state:
         let best = pending[0] as number
         let bestDmg = -1
         for (const i of pending) {
-          const d = estimateTokenDamage(tk, wave.wilds[i] as WildPokemon, c.ctx).damage
+          const d = estimateTokenDamage(tk, wave.wilds[i] as WildPokemon, c.ctx, wave.wilds.length).damage
           if (d > bestDmg) {
             bestDmg = d
             best = i
           }
         }
-        const r = assignDamage(s, { waveIndex: wi, uid: tk.uid, wildIndex: best }, c.rng, c.ctx)
+        const r = assignDamage(s, { waveIndex: wi, uid: tk.uid, type: tk.type, wildIndex: best }, c.rng, c.ctx)
         if (r.ok) s = r.value
       }
     } else if (policy === 'best-ev') {
@@ -230,7 +234,7 @@ function allocateDamage(state: PlayerState, wi: number, c: CaptureCtx): { state:
       const values = new Map(cands.map((i) => [i, wildValue(s, wave.wilds[i] as WildPokemon, counts, c.ctx)]))
       const dmg = new Map(cands.map((i) => [i, 0]))
       const tokens = damageTokens(wave)
-        .map((tk) => ({ tk, est: new Map(cands.map((i) => [i, estimateTokenDamage(tk, wave.wilds[i] as WildPokemon, c.ctx).damage])) }))
+        .map((tk) => ({ tk, est: new Map(cands.map((i) => [i, estimateTokenDamage(tk, wave.wilds[i] as WildPokemon, c.ctx, wave.wilds.length).damage])) }))
         .sort((a, b) => Math.max(...b.est.values()) - Math.max(...a.est.values()))
       const cfg = c.ctx.config
       for (const { tk, est } of tokens) {
@@ -248,7 +252,7 @@ function allocateDamage(state: PlayerState, wi: number, c: CaptureCtx): { state:
           }
         }
         dmg.set(best, (dmg.get(best) as number) + (est.get(best) as number))
-        const r = assignDamage(s, { waveIndex: wi, uid: tk.uid, wildIndex: best }, c.rng, c.ctx)
+        const r = assignDamage(s, { waveIndex: wi, uid: tk.uid, type: tk.type, wildIndex: best }, c.rng, c.ctx)
         if (r.ok) s = r.value
       }
       // Status target: the most valuable wild that is not guaranteed.
@@ -282,15 +286,6 @@ function isFinalEvo(w: WildPokemon, c: CaptureCtx): boolean {
   return sp.stage >= 2 && sp.evolutions.length === 0
 }
 
-/** Prize wilds (legendary / shiny without guarantee) of later waves of the encounter. */
-function laterPrizes(s: PlayerState, wi: number): number {
-  const enc = s.encounter
-  if (!enc) return 0
-  let n = 0
-  for (const wave of enc.waves) if (wave.index > wi) for (const w of wave.wilds) if (w.outcome === 'pending' && w.status === null && (w.isLegendary || (w.isShiny && !w.guaranteedBall))) n++
-  return n
-}
-
 function registerWave(s: PlayerState, wi: number, c: CaptureCtx): void {
   const enc = s.encounter
   const wave = enc?.waves[wi]
@@ -321,7 +316,7 @@ function useRerolls(state: PlayerState, wi: number, c: CaptureCtx): PlayerState 
   let s = state
   for (;;) {
     const enc = s.encounter
-    const charge = enc?.charges.find((x) => x.kind === 'reroll')
+    const charge = enc ? chargesForWave(enc).find((x) => x.kind === 'reroll') : undefined
     if (!enc || !charge) return s
     const counts = ownedCounts(s)
     let worst = -1
@@ -350,36 +345,35 @@ function useRerolls(state: PlayerState, wi: number, c: CaptureCtx): PlayerState 
   }
 }
 
-function useStatuses(state: PlayerState, wi: number, last: boolean, c: CaptureCtx, target = -1): PlayerState {
+function useStatuses(state: PlayerState, wi: number, c: CaptureCtx, target = -1): PlayerState {
   let s = state
   const smart = STATUS_SMART.has(c.damagePolicy ?? 'auto')
   let aimed = false
   for (;;) {
     const enc = s.encounter
     if (!enc) return s
-    const charges = enc.charges.filter((x) => x.kind === 'status')
-    const charge = [...charges].sort((a, b) => (a.status === 'sleep' ? 0 : 1) - (b.status === 'sleep' ? 0 : 1))[0]
+    // Charges belong to the wave of their 25-min block (they cannot be kept for a later wave). Strongest first.
+    const charges = chargesForWave(enc).filter((x) => x.kind === 'status')
+    const charge = [...charges].sort((a, b) => STATUS_ORDER.indexOf(a.status ?? 'sleep') - STATUS_ORDER.indexOf(b.status ?? 'sleep'))[0]
     if (!charge) return s
+    /** The charge can go on this wild (no status yet, not immune). */
+    const fits = (i: number) => chargeBlock(s, charge, wildAt(s, wi, i) as WildPokemon, c.ctx) === null
     if (smart) {
       // Prize wilds of this wave (legendary / shiny without guarantee) and the concentration target first.
       const prizes = pendingIdx(s, wi).filter((i) => {
         const w = wildAt(s, wi, i) as WildPokemon
-        return w.status === null && (w.isLegendary || (w.isShiny && !w.guaranteedBall))
+        return fits(i) && (w.isLegendary || (w.isShiny && !w.guaranteedBall))
       })
       const t0 = wildAt(s, wi, target)
-      // The concentration target only gets a charge that is not kept for a later legendary / shiny.
-      const spare = charges.length > laterPrizes(s, wi)
-      const first = prizes[0] ?? (spare && !aimed && t0 && t0.outcome === 'pending' && t0.status === null && !t0.guaranteedBall ? target : -1)
+      const first = prizes[0] ?? (!aimed && t0 && t0.outcome === 'pending' && fits(target) && !t0.guaranteedBall ? target : -1)
       if (first >= 0) {
         aimed = true
-        const r = applyStatusCharge(s, charge.id, { waveIndex: wi, wildIndex: first })
+        const r = applyStatusCharge(s, charge.id, { waveIndex: wi, wildIndex: first }, c.ctx)
         if (!r.ok) return s
         s = r.value
         c.tally.statusChargesUsed++
         continue
       }
-      // Keep one charge per legendary / shiny of a later wave.
-      if (charges.length <= laterPrizes(s, wi)) return s
     }
     const counts = ownedCounts(s)
     // The Study Ball target is already safe; do not waste a status on it.
@@ -388,7 +382,7 @@ function useStatuses(state: PlayerState, wi: number, last: boolean, c: CaptureCt
     let bestScore = 0
     for (const i of pendingIdx(s, wi)) {
       const w = wildAt(s, wi, i) as WildPokemon
-      if (w.status !== null || i === studyTarget || w.guaranteedBall) continue
+      if (!fits(i) || i === studyTarget || w.guaranteedBall) continue
       const v = wildValue(s, w, counts, c.ctx)
       const ball = chooseBall(s, w, v) ?? 'poke-ball'
       const score = v * (1 - wildCatchChance(s, w, ball, c.ctx))
@@ -397,9 +391,10 @@ function useStatuses(state: PlayerState, wi: number, last: boolean, c: CaptureCt
         best = i
       }
     }
-    const worth = bestScore >= 20 || (last && bestScore > 0)
+    // A charge is lost when its wave ends, so any positive use is worth it.
+    const worth = bestScore > 0
     if (best < 0 || !worth) return s
-    const r = applyStatusCharge(s, charge.id, { waveIndex: wi, wildIndex: best })
+    const r = applyStatusCharge(s, charge.id, { waveIndex: wi, wildIndex: best }, c.ctx)
     if (!r.ok) return s
     s = r.value
     c.tally.statusChargesUsed++

@@ -115,7 +115,7 @@ export const configPatchSchema = buildConfigSchema()
 // Effects (docs/effects.md), techniques and abilities
 // ---------------------------------------------------------------------------
 
-const wildStatusSchema = z.enum(['sleep', 'paralysis'])
+const wildStatusSchema = z.enum(['sleep', 'paralysis', 'poison', 'toxic'])
 const focusLabelSchema = z.enum(['studying', 'educational', 'chat', 'social', 'game', 'unknown'])
 const modStatSchema = z.enum(['points', 'pace', 'captureEnergy', 'techChance', 'energyCost', 'exp', 'bondGain', 'counterDamageTaken'])
 const scopeSchema = z.enum(['self', 'team'])

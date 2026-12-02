@@ -27,7 +27,7 @@ type State = { key: string; data: LeaderboardResponse | null; error: string | nu
 
 /**
  * Rankings (GET /api/leaderboard): my country, global or friends × this week or this month, limited to one
- * rank of the ladder (mine by default), to any other, or to none. Top 100 with my row highlighted; if I'm
+ * rank of the ladder (mine or any other), or to none (the default: all ranks). Top 100 with my row highlighted; if I'm
  * further down, my row is pinned under the table. A country with too few trainers in a rank shows the global
  * board of that rank, with a note.
  */
@@ -40,7 +40,7 @@ export function Leaderboards() {
   const cfg = useContent().config
   const [scope, setScope] = useState<LeaderboardScope>('country')
   const [period, setPeriod] = useState<LeaderboardPeriod>('week')
-  const [rank, setRank] = useState('mine')
+  const [rank, setRank] = useState('all')
   const [state, setState] = useState<State>({ key: '', data: null, error: null })
   const [retry, setRetry] = useState(0)
   // Friends are few: their board is never cut by rank.

@@ -137,6 +137,29 @@ export interface ActiveSession {
    * event ends meanwhile. Absent = 'base' (shipped data; older saves too).
    */
   contentHash?: string
+  /**
+   * Pomodoro rhythm fixed at start (rhythm.ts): chained cycles this session follows and the minutes of the completed
+   * break before it (they pause the "back-to-back" clock). Absent in older saves = none.
+   */
+  rhythm?: { steps: number; restedMinutes: number }
+}
+
+/** A completed pomodoro break. */
+export interface RestRecord {
+  startedAt: number
+  endedAt: number
+  minutes: number
+}
+
+/** Pomodoro rhythm (rhythm.ts) since the last session. */
+export interface RhythmState {
+  /** Position of the last session in its chain (1 = first); 0 = it did not count (too short or cancelled). */
+  cycle: number
+  sessionEndedAt: number
+  /** Minutes studied in it (decides the break it earned). */
+  minutes: number
+  /** The completed break after it; null = none (yet). */
+  rest: RestRecord | null
 }
 
 export interface SessionSummary {
@@ -172,8 +195,8 @@ export interface DaySummary {
   sessions: number
   /** Local minute of day of the first session start. */
   firstStartMinute: number
-  /** Sessions of the day that already gave partner candies (`progression.studyCandy`); absent = 0. */
-  candySessions?: number
+  /** Partner candies already paid today per evolution chain (`progression.studyCandy.dailyCap`); absent = none. */
+  candyByLine?: Record<string, number>
 }
 
 // ---------------------------------------------------------------------------
@@ -215,6 +238,12 @@ export interface WaveHit {
   /** Same with `targetLegendary: true` effects. */
   unitsVsLegendary: number
   effectivenessFloors: { from: number; to: number }[]
+  /**
+   * Spread hits (GDD §7.1): the actions where a spread move activated. They reach **every** wild of the wave
+   * (× `capture.spreadMult` with 2+ wilds) once their damage token attacks, whatever its target (`expandSpreadHits`
+   * in damage.ts). `target` is the rolled one and only keys the group. Absent = a single-target hit.
+   */
+  spread?: boolean
 }
 
 export interface WildPokemon extends IndividualCore {
@@ -233,6 +262,10 @@ export interface WildPokemon extends IndividualCore {
   nextThrowBonus: number
   /** HP fraction removed by counterReflect (kept when the wave's damage is recomputed); absent = 0. */
   extraHpLoss?: number
+  /** Share of max HP removed by poison so far (status.ts `poisonTick`, kept when the damage is recomputed); absent = 0. */
+  poisonHpLoss?: number
+  /** Turns spent poisoned (badly poisoned loses n/16 on its n-th turn); absent = 0. */
+  poisonTurns?: number
   outcome: 'pending' | 'caught' | 'fled'
   caughtUid: string | null
 }
@@ -246,17 +279,18 @@ export interface Wave {
   /** Per-wild hits that produced each wild's `damage` (absent in encounters saved before the damage model). */
   hits?: WaveHit[]
   /**
-   * Manual damage split (`EncounterState.damageMode: 'manual'`): team member uid →
-   * wild slot that takes all of its hits, or `'auto'` (its hits keep their
-   * `WaveHit.target`, today's maxHp-weighted split). Members missing here deal
-   * no damage yet. Absent = automatic mode (or an older save): `hits` apply as rolled.
+   * Manual damage split (`EncounterState.damageMode: 'manual'`): damage token key (`tokenKey(uid, type)`, one token
+   * per member and attack type) → wild slot that takes all of its hits, or `'auto'` (its hits keep their
+   * `WaveHit.target`, today's maxHp-weighted split). Tokens missing here deal no damage yet. Saves from before the
+   * per-type tokens are keyed by member uid (all of its types at once): still read as such (`tokenAssignment`).
+   * Absent = automatic mode (or an older save): `hits` apply as rolled.
    */
   assignments?: Record<string, DamageAssignment>
   /** The first ball of the wave was thrown: no more attacks (unassigned members with Energy went to `'auto'`). */
   damageLocked?: boolean
   /**
-   * Attacks already made (GDD §11.4): member uid → the wild that struck back and
-   * its counterattack. Assigning is an attack and is irreversible.
+   * Attacks already made (GDD §11.4): damage token key (`tokenKey`; member uid in older saves) → the wild that
+   * struck back and its counterattack. Assigning is an attack and is irreversible.
    */
   attacks?: Record<string, WaveAttack>
   /** Types whose condition counted as active for species weighting. */
@@ -288,8 +322,12 @@ export interface WaveAttack {
   wildIndex: number | null
   /** null when the wild could not strike back (`skipped`) or there was no wild. */
   counter: CounterResult | null
-  /** Why there was no counterattack: the wild was asleep, or paralysis stopped it. */
+  /** Why there was no counterattack: the wild was asleep, or paralysis stopped it (`capture.paralysisSkipCounter`). */
   skipped: 'asleep' | 'paralyzed' | null
+  /** Wild slots this attack's Poison-type hits poisoned (absent = none). */
+  poisoned?: number[]
+  /** The token's spread hits reached every wild of the wave (absent = it had none). */
+  spread?: boolean
 }
 
 /** Where a damage token goes: a wild slot, or the automatic split. */
@@ -305,6 +343,11 @@ export interface Charge {
   sourceUid: string
   /** Technique or ability slug that produced it. */
   source: string
+  /**
+   * 25-min block of the session in which it triggered = the wave it belongs to (usable only there, lost when
+   * that wave ends unused). Absent (older saves) = usable on the current or any later wave.
+   */
+  block?: number
 }
 
 /** Everything needed to roll a replacement wild (reroll charge). */
@@ -403,6 +446,8 @@ export interface PlayerState {
   /** Per local day: minutes, sessions, first start (pruned to the last 14 days). */
   days: Record<string, DaySummary>
   lastSessionEndedAt: number | null
+  /** Pomodoro rhythm (rhythm.ts). Absent in older saves = no chain. */
+  rhythm?: RhythmState
   /** Uses of techniques with `limitPerWeek` (key `uid:move`), for `weekKey`. */
   techniqueWeekUses: { weekKey: string; uses: Record<string, number> }
   counters: { pokemon: number; session: number; charge: number }

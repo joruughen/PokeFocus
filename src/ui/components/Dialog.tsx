@@ -14,10 +14,10 @@ export interface DialogProps {
   children?: ReactNode
   /** Footer buttons. Wrap a button in `<DialogClose render={...} />` to close on click. */
   footer?: ReactNode
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'sm' | 'md' | 'lg' | 'xl'
 }
 
-const WIDTH = { sm: 'w-[26rem]', md: 'w-[34rem]', lg: 'w-[48rem]' }
+const WIDTH = { sm: 'w-[26rem]', md: 'w-[34rem]', lg: 'w-[48rem]', xl: 'w-[72rem]' }
 
 /** Modal dialog (Base UI: focus trap, Escape, scroll lock, labelled by title). */
 export function Dialog({ open, onOpenChange, trigger, title, description, children, footer, size = 'sm' }: DialogProps) {

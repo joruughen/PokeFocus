@@ -48,6 +48,13 @@ describe('base spawn odds (Pokédex)', () => {
     expect(baseSpawn(ctx, 'bulbasaur', 5)).toEqual(baseSpawn(ctx, 'bulbasaur', 5))
   })
 
+  it('a species the live content turned off cannot be a wild; other rules (multipliers) still do not change the odds', () => {
+    const off = { ...ctx, spawn: new Map([['bulbasaur', { enabled: false, weightMult: 1 }], ['mewtwo', { enabled: false, weightMult: 1 }]]) }
+    expect(baseSpawn(off, 'bulbasaur', 1)).toEqual({ kind: 'disabled' })
+    expect(baseSpawn(off, 'mewtwo', 1)).toEqual({ kind: 'disabled' })
+    expect(baseSpawn(off, 'pikachu', 10)).toEqual(baseSpawn(ctx, 'pikachu', 10))
+  })
+
   it('a species whose wild level no trainer reaches is evolution-only', () => {
     const tiny = { ...ctx, config: { ...ctx.config, encounters: { ...ctx.config.encounters, wildLevelByTrainerLevel: [{ trainerLevel: 1, min: 2, max: 10 }] } } }
     expect(speciesReach(tiny, sp('venusaur')).kind).toBe('evolution')

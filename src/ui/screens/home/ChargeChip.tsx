@@ -23,7 +23,7 @@ export function useChargeLabel(player: PlayerState | null) {
 }
 
 /**
- * A sleep/paralysis/reroll charge in the Waves screen: the action icon, the technique
+ * A sleep/paralysis/poison/reroll charge in the Waves screen: the action icon, the technique
  * or ability that made it, the mini icon of that Pokémon and a tooltip with who and how.
  */
 export function ChargeChip({
@@ -48,7 +48,7 @@ export function ChargeChip({
     <Tooltip content={label}>
       <Button
         variant={selected ? 'primary' : 'secondary'}
-        icon={charge.kind === 'reroll' ? 'reroll' : charge.status === 'sleep' ? 'sleep' : 'bolt'}
+        icon={charge.kind === 'reroll' ? 'reroll' : charge.status === 'sleep' ? 'sleep' : charge.status === 'poison' || charge.status === 'toxic' ? 'poison' : 'bolt'}
         disabled={disabled}
         onClick={onToggle}
         aria-pressed={selected}

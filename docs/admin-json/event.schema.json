@@ -1109,9 +1109,44 @@
                           "type": "number",
                           "minimum": 1,
                           "maximum": 5
+                        },
+                        "poison": {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 5
+                        },
+                        "toxic": {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 5
                         }
                       },
                       "additionalProperties": false
+                    },
+                    "paralysisSkipCounter": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "poisonChancePerAttack": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "spreadMult": {
+                      "type": "number",
+                      "minimum": 0.25,
+                      "maximum": 1
+                    },
+                    "poisonPerTurn": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 0.5
+                    },
+                    "toxicPerTurnStep": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 0.5
                     },
                     "captureDamageScale": {
                       "type": "number",
@@ -1216,6 +1251,11 @@
                       "minimum": 0,
                       "maximum": 1
                     },
+                    "breakRecoverStepPct": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 0.5
+                    },
                     "boxRecoverPctPerHour": {
                       "type": "number",
                       "minimum": 0,
@@ -1246,6 +1286,42 @@
                       "type": "number",
                       "minimum": 0.05,
                       "maximum": 1
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "rhythm": {
+                  "type": "object",
+                  "properties": {
+                    "stepBonus": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 0.5
+                    },
+                    "maxSteps": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10
+                    },
+                    "minMinutes": {
+                      "type": "integer",
+                      "minimum": 15,
+                      "maximum": 120
+                    },
+                    "breakStartMinutes": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 60
+                    },
+                    "returnMinutes": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 60
+                    },
+                    "longBreakEvery": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 20
                     }
                   },
                   "additionalProperties": false
@@ -1307,6 +1383,11 @@
                       "type": "number",
                       "minimum": 0,
                       "maximum": 0.9
+                    },
+                    "spreadChance": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 0.5
                     },
                     "defenseFocusMaxBonus": {
                       "type": "number",
@@ -2329,7 +2410,9 @@
                               "type": "string",
                               "enum": [
                                 "sleep",
-                                "paralysis"
+                                "paralysis",
+                                "poison",
+                                "toxic"
                               ]
                             }
                           },
@@ -2399,7 +2482,9 @@
                               "type": "string",
                               "enum": [
                                 "sleep",
-                                "paralysis"
+                                "paralysis",
+                                "poison",
+                                "toxic"
                               ]
                             },
                             "chance": {
@@ -3865,7 +3950,9 @@
                               "type": "string",
                               "enum": [
                                 "sleep",
-                                "paralysis"
+                                "paralysis",
+                                "poison",
+                                "toxic"
                               ]
                             },
                             "chance": {
@@ -4550,7 +4637,9 @@
                               "type": "string",
                               "enum": [
                                 "sleep",
-                                "paralysis"
+                                "paralysis",
+                                "poison",
+                                "toxic"
                               ]
                             }
                           },
@@ -4620,7 +4709,9 @@
                               "type": "string",
                               "enum": [
                                 "sleep",
-                                "paralysis"
+                                "paralysis",
+                                "poison",
+                                "toxic"
                               ]
                             },
                             "chance": {
@@ -6086,7 +6177,9 @@
                               "type": "string",
                               "enum": [
                                 "sleep",
-                                "paralysis"
+                                "paralysis",
+                                "poison",
+                                "toxic"
                               ]
                             },
                             "chance": {

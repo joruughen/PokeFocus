@@ -10,7 +10,8 @@ import type { StatKey, TypeSlug } from './data-types'
 
 export type LeagueId = 'base' | 'super' | 'ultra' | 'master'
 export type BallSlug = 'poke-ball' | 'great-ball' | 'ultra-ball'
-export type WildStatus = 'sleep' | 'paralysis'
+/** Status of a wild (GDD §11.4): `toxic` = badly poisoned (Toxic), its poison worsens every turn. */
+export type WildStatus = 'sleep' | 'paralysis' | 'poison' | 'toxic'
 export type FocusLabel = 'studying' | 'educational' | 'chat' | 'social' | 'game' | 'unknown'
 export type SoundKind = 'silence' | 'music' | 'voice' | 'noise'
 
@@ -31,6 +32,21 @@ export interface GameConfig {
     dailyHalfRewardMinutes: number
     /** Reward factor between full and half thresholds (GDD §3.3: 50%). */
     dailyHalfRewardFactor: number
+  }
+  /** Pomodoro rhythm (rhythm.ts, GDD §5.4). */
+  rhythm: {
+    /** EXP and points bonus per chained cycle (0.05 = +5 %). */
+    stepBonus: number
+    /** Cycles after which the bonus stops growing. */
+    maxSteps: number
+    /** Shortest session that starts or extends a chain. */
+    minMinutes: number
+    /** The break must start within this many minutes of the session's end. */
+    breakStartMinutes: number
+    /** The next session must start within this many minutes of the break's end. */
+    returnMinutes: number
+    /** Every Nth chained cycle earns the long break (0 = never). */
+    longBreakEvery: number
   }
   focus: {
     screenshotsPerSession: number
@@ -54,6 +70,11 @@ export interface GameConfig {
     techMultSpDefDivisor: number
     techMultMax: number
     maxActivationChance: number
+    /**
+     * Spread moves (GDD §7.1: a damage move whose `Move.target` hits every foe): chance per action that uses one that
+     * the hit becomes a spread hit (it reaches every wild of its wave at `capture.spreadMult`). Flat, no Mastery.
+     */
+    spreadChance: number
     /** Grit (Aguante): max bonus on a Pokémon's own Focus (0.10 = +10 %), reached at `defenseFocusCap` Defense. */
     defenseFocusMaxBonus: number
     defenseFocusCap: number
@@ -64,6 +85,8 @@ export interface GameConfig {
     costLevelDivisor: number
     dailyResetHour: number
     breakRecoverPct: number
+    /** Extra heal per break tier above 5 min (10 min = +1, 15 min = +2), up to the tier the session earned. */
+    breakRecoverStepPct: number
     boxRecoverPctPerHour: number
     /** Healing items (GDD §5.3): flat energy, or `revivePct` from 0. */
     potions: Record<string, number>
@@ -191,6 +214,19 @@ export interface GameConfig {
     maxFailedThrows: number
     balls: Record<BallSlug, { mult: number; shinyGuarantee: { maxStage: number; maxLevel: number } }>
     statusMult: Record<WildStatus | 'none', number>
+    /** A paralyzed wild skips the counterattack against an attacker with this chance (rolled at each attack). */
+    paralysisSkipCounter: number
+    /**
+     * Chance that an attack (one damage token) of a Poison-type damage move poisons each wild it reaches, when the
+     * move data has no chance of its own (`Move.ailment`). One roll per token and wild, not per hit.
+     */
+    poisonChancePerAttack: number
+    /** Damage of a spread hit on each wild of the wave when the wave has 2+ wilds (the games' ×0.75; 1 wild = ×1). */
+    spreadMult: number
+    /** Regular poison: share of the wild's max HP lost per turn (a turn = one attack of a team member in the wave). */
+    poisonPerTurn: number
+    /** Badly poisoned (Toxic): on its n-th poisoned turn the wild loses n × this share of its max HP. */
+    toxicPerTurnStep: number
     counter: {
       basePct: number
       levelExponent: number
@@ -222,11 +258,11 @@ export interface GameConfig {
     candiesOnCatch: number
     candiesOnRelease: number[]
     /**
-     * Partner candies (GDD §12.2): the first `perDay` valid sessions of a local day of at least `minMinutes` give
-     * every distinct evolution line of the session team `amount` candies, and the line of the leader (slot 0)
-     * `amount + leaderBonus`. `amount` and `leaderBonus` at 0 turn it off.
+     * Partner candies (GDD §12.2): every valid session of at least `minMinutes` gives each distinct evolution line
+     * of the session team `amount` candies, and the line of the leader (slot 0) `amount + leaderBonus`, until the
+     * line reaches `dailyCap` of them that local day. `amount` and `leaderBonus` at 0 turn it off.
      */
-    studyCandy: { amount: number; leaderBonus: number; minMinutes: number; perDay: number }
+    studyCandy: { amount: number; leaderBonus: number; minMinutes: number; dailyCap: number }
     levelCaps: { species: number; cap: number }[]
     techniqueSlots: { level: number; slots: number }[]
     extraMovesPerIndividual: [number, number]
@@ -327,7 +363,9 @@ export interface TradeConfig {
 /** Parameters the engine needs that are not (yet) in custom-game-config.json. */
 export const ENGINE_DEFAULTS = {
   session: { dailyHalfRewardFactor: 0.5 },
+  rhythm: { stepBonus: 0.05, maxSteps: 3, minMinutes: 25, breakStartMinutes: 10, returnMinutes: 10, longBreakEvery: 4 },
   energy: {
+    breakRecoverStepPct: 0.05,
     potions: { potion: 20, 'super-potion': 50, 'hyper-potion': 120 },
     revivePct: 0.5,
     groupHeal: { amount: 20, perWave: 1, ttlHours: 12, windowHours: 3 },
@@ -342,8 +380,16 @@ export const ENGINE_DEFAULTS = {
     },
     nonLevelEvolutionLevelGap: 15,
   },
-  capture: { counter: { immuneHealPct: 0.25, damageMult: 1 } },
-  progression: { maxLevel: 100, studyCandy: { amount: 1, leaderBonus: 1, minMinutes: 25, perDay: 3 } },
+  capture: {
+    counter: { immuneHealPct: 0.25, damageMult: 1 },
+    statusMult: { poison: 1.5, toxic: 1.5 },
+    paralysisSkipCounter: 0.25,
+    poisonChancePerAttack: 0.1,
+    spreadMult: 0.75,
+    poisonPerTurn: 0.125,
+    toxicPerTurnStep: 0.0625,
+  },
+  progression: { maxLevel: 100, studyCandy: { amount: 1, leaderBonus: 1, minMinutes: 25, dailyCap: 10 } },
   evolution: { candyCost: [0, 25, 100], stage3: { minTrainerLevel: 15 } },
   box: { baseCapacity: 150, perStep: 25, stepLevels: 5, maxCapacity: 400, maxPending: 10 },
   trainer: { expCoef: 100, expExponent: 1.5, expPerMinute: 1, expPerNewSpecies: 60, maxLevel: 50, levelRewards: { dustBase: 0, dustPerLevel: 0, tiers: [] } },

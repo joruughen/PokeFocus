@@ -32,7 +32,22 @@ describe('KindTip', () => {
       expect(out).toContain(lng === 'es' ? 'Para qué sirve' : 'What it is for')
       expect(out).toContain(lng === 'es' ? 'definitivo' : 'final attack')
       expect(out).toContain(lng === 'es' ? 'líder' : 'leader')
-      expect(out).toContain(lng === 'es' ? 'dormido o paralizado' : 'asleep or paralyzed')
+      expect(out).toContain(lng === 'es' ? 'salvo que esté dormido' : 'unless it is asleep')
+    })
+
+    it(`spread damage move: the hit-all chance, its ×0.75 and how often (${lng})`, async () => {
+      await i18n.changeLanguage(lng)
+      const charizard = makeMon('charizard', 40, { uid: 'c', equippedMoves: ['heat-wave', 'scratch'], learnedMoves: ['heat-wave', 'scratch'] })
+      const o = techniqueOutlook(charizard, 'heat-wave')!
+      expect(o.kind === 'damage' && o.spread).toBeTruthy()
+      const out = html('damage', o)
+      expect(out).not.toMatch(/technique\.|tech\./)
+      expect(out).toContain(lng === 'es' ? 'golpear a todos' : 'hit every wild')
+      expect(out).toContain('0.75'.replace('.', lng === 'es' ? ',' : '.'))
+      // A single-target damage move has no spread line.
+      const ember = techniqueOutlook(charizard, 'scratch')!
+      expect(ember.kind === 'damage' && ember.spread).toBeNull()
+      expect(html('damage', ember)).not.toContain(lng === 'es' ? 'golpear a todos' : 'hit every wild')
     })
 
     it(`passive: ability with a counterattack miss chance (${lng})`, async () => {

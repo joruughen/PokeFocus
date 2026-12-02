@@ -163,7 +163,7 @@ function MemberReport({ m, result, player }: { m: MemberResult; result: SessionR
           )}
           {m.pointsStages && (
             <Block title={t('report.points.title')}>
-              <PointsSteps steps={pointsBreakdown(m.pointsStages, result.rewardFactor, m.points)} />
+              <PointsSteps steps={pointsBreakdown(m.pointsStages, result.rewardFactor, m.points, 1 + (result.rhythm?.bonus ?? 0))} />
             </Block>
           )}
 
@@ -186,6 +186,7 @@ function MemberReport({ m, result, player }: { m: MemberResult; result: SessionR
                 {m.activables.map((a) => (
                   <li key={a.move}>
                     <span className="font-display">{names.move(a.move)}</span>: {activableLine(a, t, lng)}
+                    {a.spread && <span className="text-mist-400"> {t('report.spreadActivation')}</span>}
                   </li>
                 ))}
               </ul>
@@ -239,7 +240,11 @@ function MemberReport({ m, result, player }: { m: MemberResult; result: SessionR
             <Block title={t('report.charges')}>
               <ul className="flex flex-col gap-1">
                 {charges.map((c) => (
-                  <li key={c.id}>{chargeLabel(c)}</li>
+                  <li key={c.id}>
+                    {chargeLabel(c)}
+                    {/* A charge is only usable in the wave of the 25-min block where it fired. */}
+                    {c.block !== undefined && <span className="text-mist-400"> · {t('report.chargeWave', { n: c.block + 1 })}</span>}
+                  </li>
                 ))}
               </ul>
             </Block>
@@ -330,7 +335,7 @@ function PointsSection({ result }: { result: SessionResult }) {
           <p className="mb-2 text-sm text-mist-300">{t('report.points.intro')}</p>
           <div className="bg-dusk-900 p-3 inset-shadow-well">
             <p className="mb-1 font-display text-sm text-volt-300">{t('report.points.teamTitle')}</p>
-            <PointsSteps steps={pointsBreakdown(stages, result.rewardFactor, result.totalPoints)} actions={result.members.reduce((a, m) => a + m.actions, 0)} />
+            <PointsSteps steps={pointsBreakdown(stages, result.rewardFactor, result.totalPoints, 1 + (result.rhythm?.bonus ?? 0))} actions={result.members.reduce((a, m) => a + m.actions, 0)} />
           </div>
         </>
       ) : (

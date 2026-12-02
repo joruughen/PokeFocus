@@ -525,6 +525,7 @@
     "why": "Por qué:",
     "whyCondition": "Condición de {{type}} activa para {{who}}.",
     "whyTechnique": "Técnica activada durante la sesión.",
+    "whySpread": "Técnica de daño que golpeó a todos los salvajes de su oleada.",
     "whyFocus": "Tu Foco multiplica los puntos, la EXP y el Polvo: 100 % si reclamas a tiempo, 50 % si tardas.",
     "focus": "Foco {{pct}}",
     "whyLate": "Reclamaste fuera de la ventana de 5 minutos.",
@@ -536,9 +537,7 @@
     "balls": "Poké Balls",
     "partnerCandies": "Caramelos de compañero",
     "partnerCandiesLeader": "El líder del equipo recibe uno más",
-    "partnerCandiesNote_one": "Cada día, tu primera sesión de {{min}} min o más da caramelos a todas las líneas de tu equipo (el líder, más). Sirven para subir de nivel y para evolucionar.",
-    "partnerCandiesNote_other": "Cada día, tus primeras {{count}} sesiones de {{min}} min o más dan caramelos a todas las líneas de tu equipo (el líder, más). Sirven para subir de nivel y para evolucionar.",
-    "partnerCandiesDone": "Hoy ya cobraste los caramelos de compañero. Mañana puedes volver a cobrarlos con una sesión de {{min}} min o más.",
+    "partnerCandiesDone": "Tu equipo ya llegó al tope de hoy: {{cap}} caramelos de compañero por línea. Mañana vuelven.",
     "leaguePoints": "Puntos de liga",
     "trainerLevelUp": "Subiste a entrenador nivel {{level}}.",
     "trainerLevelUpRewards": "Subiste a entrenador nivel {{level}}. Premio: {{rewards}}.",
@@ -563,7 +562,11 @@
     "cancelledTitle": "Sesión abandonada",
     "cancelledSubtitle": "Estudiaste {{minutes}} de {{planned}} min: recibes lo de esos minutos y las oleadas de los bloques de 25 min completos.",
     "eventItem": "{{item}} (evento)",
-    "leagueUpDust": "¡Subiste a {{rank}}! +{{dust}} de Polvo. Las oleadas pueden traer hasta {{count}} salvajes."
+    "leagueUpDust": "¡Subiste a {{rank}}! +{{dust}} de Polvo. Las oleadas pueden traer hasta {{count}} salvajes.",
+    "partnerCandiesNote": "Cada sesión de {{min}} min o más da caramelos a las líneas de tu equipo: {{leader}} al líder y {{other}} a las demás, hasta {{cap}} al día por línea. Sirven para subir de nivel y para evolucionar.",
+    "partnerCandiesToday": "{{have}} de {{cap}} hoy",
+    "rhythm": "Ritmo ×{{n}}: +{{pct}}",
+    "whyRhythm": "Completaste el descanso y volviste a tiempo: +{{pct}} de EXP y puntos en esta sesión."
   },
   "waves": {
     "title": "Oleada {{n}} de {{total}}",
@@ -584,8 +587,18 @@
     "fled": "Huyó",
     "status": {
       "sleep": "Dormido",
-      "paralysis": "Paralizado"
+      "paralysis": "Paralizado",
+      "poison": "Envenenado",
+      "toxic": "Gravemente envenenado"
     },
+    "statusShort": {
+      "sleep": "Dormido",
+      "paralysis": "Paralizado",
+      "poison": "Veneno",
+      "toxic": "Veneno grave"
+    },
+    "poisonPerTurn": "−{{pct}} PS por turno",
+    "poisonPerTurnTip": "Pierde {{pct}} de sus PS máximos en cada turno (cada ataque de tu equipo en esta oleada). Su vida no baja del {{min}}.",
     "study": {
       "available": "Ball de Estudio lista",
       "used": "Ball de Estudio usada",
@@ -622,15 +635,32 @@
     "next": "Ir a la oleada {{n}}",
     "finish": "Terminar",
     "finishAll": "Saltar el resto",
+    "spread": {
+      "chip": "{{name}}: {{move}} ×{{count}} — golpea a todos",
+      "tip": "No se elige: se aplica sola cuando {{name}} ataque con su ficha de tipo {{type}}. Ese golpe daña a todos los salvajes de la oleada, y solo contraataca el salvaje al que mandes la ficha.",
+      "tipLanded": "Ya se aplicó: dañó a todos los salvajes de la oleada.",
+      "note": "Los golpes a todos no se eligen: llegan a todos los salvajes cuando su Pokémon ataca con la ficha de ese tipo (solo contraataca el salvaje atacado).",
+      "noteAuto": "Los golpes a todos ya cuentan en la vida de todos los salvajes de la oleada.",
+      "hitAll": "golpe a todos"
+    },
     "charges": {
-      "title": "Cargas de tus técnicas",
+      "title": "Técnicas activadas",
       "sleep": "Dormir",
       "paralysis": "Paralizar",
+      "poison": "Envenenar",
+      "toxic": "Envenenar gravemente",
       "reroll": "Cambiar",
       "pick": "Elige a qué salvaje aplicarla.",
-      "note": "Úsalas antes de lanzar: un salvaje dormido o paralizado es más fácil de capturar. Iconos: ⟳ cambia el salvaje por otro, ☾ lo duerme, ⚡ lo paraliza.",
+      "note": "Son de esta oleada: si pasas a la siguiente sin usarlas, se pierden. Úsalas antes de atacar y de lanzar: un salvaje con un estado es más fácil de capturar. Iconos: ⟳ cambia el salvaje por otro, ☾ lo duerme, ⚡ lo paraliza, gota: lo envenena.",
       "applyHere": "Aplicar aquí",
-      "hasStatus": "Ya tiene un estado: elige otro Pokémon."
+      "hasStatus": "Ya tiene un estado: elige otro Pokémon.",
+      "immune": {
+        "electric": "Inmune: los de tipo Eléctrico no se paralizan.",
+        "ground": "Inmune: una técnica Eléctrica no afecta a los de tipo Tierra.",
+        "powder": "Inmune: los de tipo Planta no se ven afectados por polvos ni esporas.",
+        "poison": "Inmune: los de tipo Veneno no se envenenan.",
+        "steel": "Inmune: los de tipo Acero no se envenenan."
+      }
     },
     "tries": "Intentos",
     "studyEligibleTip": "Captura asegurada con la Ball de Estudio de esta oleada.",
@@ -820,7 +850,13 @@
       "unknown_wild": "Ese Pokémon ya no está.",
       "wild_resolved": "Ese Pokémon ya fue capturado o huyó.",
       "wave_passed": "Esa oleada ya pasó.",
-      "already_has_status": "Ese Pokémon ya tiene un estado."
+      "already_has_status": "Ese Pokémon ya tiene un estado.",
+      "charge_other_wave": "Esa carga es de otra oleada: solo sirve en la oleada del bloque de 25 min en que saltó.",
+      "status_immune_electric": "Los de tipo Eléctrico no se paralizan.",
+      "status_immune_ground": "Una técnica Eléctrica no afecta a los de tipo Tierra.",
+      "status_immune_powder": "Los de tipo Planta no se ven afectados por polvos ni esporas.",
+      "status_immune_poison": "Los de tipo Veneno no se envenenan.",
+      "status_immune_steel": "Los de tipo Acero no se envenenan."
     },
     "box": {
       "unknown_pokemon": "Ese Pokémon ya no está.",
@@ -1048,7 +1084,7 @@
       },
       "break": {
         "title": "Descansar también suma",
-        "body": "Un descanso completo devuelve Energía a todo tu equipo. Si lo cortas antes, no cuenta."
+        "body": "Un descanso completo devuelve Energía a todo tu equipo (más si la sesión fue larga). Si además empiezas la siguiente a tiempo, ganas un bonus de EXP y puntos que crece con cada ciclo seguido."
       },
       "checklist": {
         "title": "Primeros pasos",
@@ -1102,7 +1138,7 @@
       },
       "charges": {
         "title": "Cargas de técnicas",
-        "body": "Las técnicas de tu equipo dejaron efectos para usar aquí. Dormir o paralizar a un salvaje facilita la captura; cambiarlo lo reemplaza por otro."
+        "body": "Las técnicas de tu equipo dejaron efectos para usar en esta oleada (se pierden si pasas a la siguiente). Dormir, paralizar o envenenar a un salvaje facilita la captura; cambiarlo lo reemplaza por otro."
       },
       "shiny": {
         "title": "Shiny",
@@ -1118,11 +1154,11 @@
       },
       "damage": {
         "title": "Ataca a los salvajes",
-        "body": "Cada ficha es el daño que hizo un Pokémon de tu equipo en este bloque. Toca una y luego un salvaje: le ataca con todo y el salvaje le contraataca. Es definitivo. Si antes lo duermes o paralizas, no podrá responder. Si tienes prisa, pulsa Auto."
+        "body": "Cada ficha es el daño que hizo un Pokémon de tu equipo en este bloque. Toca una y luego un salvaje: le ataca con todo y el salvaje le contraataca. Es definitivo. Si antes lo duermes, no podrá responder (paralizado, a veces). Si tienes prisa, pulsa Auto."
       },
       "teamEnergy": {
         "title": "Cada ataque tiene respuesta",
-        "body": "Cuando un Pokémon ataca a un salvaje, el salvaje le contraataca. Aquí ves la Energía de todo el equipo. Truco: duerme o paraliza antes al salvaje y no podrá responder."
+        "body": "Cuando un Pokémon ataca a un salvaje, el salvaje le contraataca. Aquí ves la Energía de todo el equipo. Truco: duerme antes al salvaje y no podrá responder; paralizado, a veces tampoco."
       }
     },
     "box": {
@@ -1236,7 +1272,7 @@
     "break": {
       "why": {
         "title": "Un descanso de verdad",
-        "body": "Mientras corre, aléjate de la pantalla. Al terminar, recoge la Energía para tu equipo."
+        "body": "Mientras corre, aléjate de la pantalla. Al terminar, recoge la Energía y empieza la siguiente a tiempo para mantener el ritmo."
       }
     },
     "settings": {
@@ -1282,16 +1318,22 @@
     "kind": {
       "damage": "Daño",
       "passive": "Pasiva",
-      "activable": "Activable"
+      "activable": "Activable",
+      "spread": "Daño + Activable"
     },
     "kindHelp": {
       "damage": "Daño: cada acción con esta técnica suma Puntos de captura de su tipo. Al acabar cada bloque de 25 min, esos Puntos se convierten en daño a los salvajes de la oleada: con menos vida es más fácil capturarlos.",
       "passive": "Pasiva: no tira dados. Mientras la tengas equipada funciona sola, siempre o cuando se cumple su condición (hora, clima, Energía…).",
-      "activable": "Activable: en cada acción tira un dado y, si sale, da su efecto (por ejemplo, dormir a un salvaje). Algunas tienen un límite por sesión o por semana."
+      "activable": "Activable: en cada acción tira un dado y, si sale, da su efecto (por ejemplo, dormir a un salvaje). Algunas tienen un límite por sesión o por semana.",
+      "spread": "Y además Activable: golpea a varios rivales, como en los combates dobles. Cada acción que la usa tiene un {{pct}} de golpear a todos los salvajes de su oleada (×{{mult}} en cada uno) en vez de a uno solo. Al atacar con su ficha, ese golpe llega a todos, pero solo contraataca el salvaje al que la mandas."
     },
     "tip": {
       "withName": "Con {{name}}:",
       "paceMore": "Alguna habilidad suya lo acelera en ciertas sesiones.",
+      "spread": {
+        "chance": "Golpe a todos: {{pct}} de sus acciones con esta técnica, ×{{mult}} de daño en cada salvaje.",
+        "perWave": "≈ {{n}} golpes a todos por oleada de 25 min."
+      },
       "damage": {
         "energy": "Cada acción suma {{energy}} Puntos de captura de tipo {{type}} (según su Captura y la potencia {{power}}).",
         "stab": "Es de su mismo tipo: hace un 50 % más de daño.",
@@ -1299,7 +1341,7 @@
         "share": "Con {{count}} técnicas de daño equipadas, usa esta en {{pct}} de sus acciones.",
         "wave": "En una oleada suma ≈ {{energy}} Puntos de captura con esta técnica.",
         "why": "Para qué sirve: más Puntos de captura, más daño y menos vida al salvaje; con menos vida, la Ball tiene más probabilidad. Su vida no baja del {{min}} %, así que el daño de sobra se pierde. Si el tipo es eficaz contra el salvaje, el daño se multiplica.",
-        "counter": "En las oleadas, enviar a {{name}} contra un salvaje es un ataque definitivo: el salvaje le contraataca y le quita Energía, salvo que esté dormido o paralizado. Cada acción gasta {{cost}} de Energía (con la barra llena, ≈ {{n}} acciones). Si una Ball falla, el contraataque va al líder."
+        "counter": "En las oleadas, {{name}} tiene una ficha de daño por cada tipo de ataque, y enviar cada una contra un salvaje es un ataque definitivo: el salvaje le contraataca y le quita Energía, salvo que esté dormido (paralizado, a veces tampoco responde). Cada acción gasta {{cost}} de Energía (con la barra llena, ≈ {{n}} acciones). Si una Ball falla, el contraataque va al líder."
       },
       "activable": {
         "chance": "Probabilidad por acción: {{pct}}.",
@@ -1309,8 +1351,10 @@
         "rolls": "Tira el dado en cada acción (cada {{seconds}} s): unas {{actions}} tiradas por oleada de 25 min.",
         "expected": "Salta ≈ {{n}} veces por oleada y hay un {{pct}} de que salte al menos una.",
         "inflicts": {
-          "sleep": "Si salta, ganas una carga de Sueño para usarla en un salvaje: uno dormido es mucho más fácil de capturar y no contraataca a quien le ataque.",
-          "paralysis": "Si salta, ganas una carga de Parálisis para usarla en un salvaje: uno paralizado es más fácil de capturar y no contraataca a quien le ataque."
+          "sleep": "Si salta, ganas una carga de Sueño para usarla en un salvaje: uno dormido es mucho más fácil de capturar y no contraataca a quien le ataque. La carga sirve en la oleada de ese bloque de 25 min.",
+          "paralysis": "Si salta, ganas una carga de Parálisis para usarla en un salvaje de la oleada de ese bloque: uno paralizado es más fácil de capturar y a veces no contraataca a quien le ataque.",
+          "poison": "Si salta, ganas una carga de Veneno para usarla en un salvaje de la oleada de ese bloque: uno envenenado es más fácil de capturar y pierde vida en cada turno (cada ataque de tu equipo), aunque sigue contraatacando.",
+          "toxic": "Si salta, ganas una carga de Veneno grave para usarla en un salvaje de la oleada de ese bloque: es más fácil de capturar y pierde cada turno más vida (1/16, 2/16, 3/16…), aunque sigue contraatacando."
         },
         "conditional": "Alguna habilidad suya la mejora en ciertas sesiones."
       },
@@ -1637,7 +1681,8 @@
     "slotsLabel_one": "{{count}} hueco de técnica",
     "slotsLabel_other": "{{count}} huecos de técnica",
     "slotLocked": "Se abre al nivel {{level}}",
-    "slotEmpty": "Hueco libre: equipa una técnica de abajo.",
+    "slotEmpty": "Hueco libre: equipa una técnica.",
+    "slotNone": "Hueco libre: aprenderá más técnicas al subir de nivel.",
     "unequip": "Quitar",
     "equip": "Equipar",
     "swap": "Cambiar",
@@ -1646,10 +1691,39 @@
     "equipped": "{{name}} equipó {{move}}",
     "unequipped": "Quitaste {{move}}",
     "replaced": "{{move}} reemplazó a {{old}}",
-    "known": "Técnicas que conoce",
-    "noneMore": "Ya tiene equipadas todas las técnicas que conoce. Aprenderá más al subir de nivel.",
-    "lockedTitle": "Por desbloquear",
-    "unlocksAt": "Se desbloquea al nivel {{level}}",
+    "seeAll": "Ver técnicas ({{known}}/{{total}})",
+    "dialogTitle": "Técnicas de {{name}}",
+    "knowsOf_one": "Conoce {{known}} de {{count}} técnica posible",
+    "knowsOf_other": "Conoce {{known}} de {{count}} técnicas posibles",
+    "knowsHelpLabel": "Qué cuenta como técnica posible",
+    "knowsHelp": "Son todas las técnicas que {{species}} puede llegar a tener en PokeFocus: las que aprende al subir de nivel, las extra que cada Pokémon trae al azar ({{min}} a {{max}}) y las que se enseñan con una MT. Las que conserva de formas anteriores también cuentan.",
+    "filterLabel": "Qué técnicas mostrar",
+    "filter": {
+      "all": "Todas",
+      "known": "Conoce",
+      "missing": "Le faltan"
+    },
+    "equippedTitle": "Equipadas",
+    "alsoKnownTitle": "Otras que conoce",
+    "missingTitle": "Le faltan",
+    "allKnown": "Ya tiene todas las técnicas posibles de su especie.",
+    "why": {
+      "level": "Se aprende al nv. {{level}}",
+      "unlock": "Se desbloquea al nv. {{level}}",
+      "unlockBody": "Este Pokémon ya la trae.",
+      "tm": "Solo con MT",
+      "notRolled": "Este Pokémon no la trae",
+      "notRolledBody": "Otros de su especie sí. No se enseña con MT.",
+      "viaTm": "También se puede enseñar con una MT.",
+      "tmFrom": "Las MT se desbloquean con el nivel de entrenador {{level}}."
+    },
+    "whyHelpLabel": "Por qué le faltan",
+    "whyHelp": {
+      "level": "Se aprende al nv. N: la aprende sola al llegar a ese nivel.",
+      "unlock": "Se desbloquea al nv. N: este Pokémon ya la trae, pero hasta ese nivel no se puede equipar.",
+      "tm": "Solo con MT: este Pokémon no la trae de serie, pero una MT se la puede enseñar.",
+      "notRolled": "No la trae: este Pokémon no nació con ella y ninguna MT la enseña. Otros de su especie sí pueden traerla."
+    },
     "damageDesc": "En cada acción genera Puntos de captura de tipo {{type}} para debilitar salvajes.",
     "power": "Potencia {{power}}",
     "baseChance": "Prob. base {{pct}} por acción",
@@ -1820,7 +1894,7 @@
     "showCaught": "Capturadas",
     "showMissing": "Por capturar",
     "unknownName": "???",
-    "unknownBody": "Aún no lo has visto. Aparecerá en alguna oleada: los tipos con condición activa y los de tu equipo salen más a menudo.",
+    "unknownBody": "Aún no lo has visto. En las oleadas salen más a menudo los tipos con condición activa y los de tu equipo.",
     "state": {
       "caught": "capturada",
       "seen": "vista",
@@ -1837,7 +1911,9 @@
       "chance": "Aparición: ≈1 de cada {{n}} salvajes a tu nivel",
       "tiny": "Aparición: menos de 1 de cada {{n}} salvajes a tu nivel",
       "fromLevel": "Aparece en salvajes desde nivel {{wild}} (entrenador nivel {{trainer}})",
-      "evolution": "Solo se consigue por evolución",
+      "evolution": "No sale en salvajes: solo se consigue por evolución",
+      "disabled": "Ahora mismo no sale en salvajes",
+      "helpDisabled": "El contenido actual del juego la ha quitado de las oleadas. Volverá a salir cuando eso cambie.",
       "legendary": "Legendario: aparece muy rara vez, siempre a nivel {{level}} o más",
       "help": "Cada oleada trae varios Pokémon salvajes. Este número es la probabilidad de que cada uno de ellos sea esta especie.",
       "example": "En una oleada de {{size}} salvajes, la probabilidad de ver al menos uno es ≈{{pct}}.",
@@ -1854,7 +1930,7 @@
   "break": {
     "muteMusicHint": "Activa o silencia solo la música del descanso. Los sonidos y el aviso de fin siguen sonando.",
     "offerTitle": "¿Un descanso?",
-    "offerBody": "Levántate, toma agua y estira. Si completas el descanso, tu equipo recupera {{pct}} de su Energía.",
+    "offerBody": "Levántate, toma agua y estira. Si completas un descanso de {{min}} min, tu equipo recupera {{pct}} de su Energía.",
     "length": "Duración del descanso",
     "start": "Empezar descanso",
     "skip": "Ahora no",
@@ -1862,14 +1938,16 @@
     "title_other": "Descanso de {{count}} minutos",
     "body": "Aléjate de la pantalla un momento. Tu equipo también descansa.",
     "doneTitle": "Descanso completo",
-    "doneBody": "¡Bien hecho! Recoge la Energía de tu equipo y vuelve cuando quieras.",
+    "doneBody": "¡Bien hecho! Recoge la Energía de tu equipo y a por la siguiente.",
     "progress": "Tiempo de descanso",
     "collect": "Recoger +{{pct}} de Energía",
     "early": "Terminar antes",
     "earlyNote": "Si lo terminas antes, tu equipo no recupera Energía.",
     "healed": "Tu equipo recuperó {{pct}} de Energía",
     "ended": "Descanso terminado sin recuperar Energía",
-    "tabTitle": "Descanso terminado | PokeFocus"
+    "tabTitle": "Descanso terminado | PokeFocus",
+    "capped": "Esta sesión se ganó hasta {{pct}} (descanso de {{min}} min): descansar más no cura más.",
+    "long": "¡Toca descanso largo! Llevas {{n}} ciclos seguidos."
   },
   "checklist": {
     "title": "Primeros pasos",
@@ -2227,6 +2305,7 @@
     "noMoveTip": "Sin ataque de daño equipado, golpea con un ataque Normal más débil.",
     "activables": "Técnicas activables",
     "activated": "se activó {{count}} de {{attempts}} veces ({{chance}} por acción).",
+    "spreadActivation": "Cada activación es un golpe a todos los salvajes de su oleada.",
     "limitReached": "Llegó al límite de {{limit}} por sesión.",
     "weeklyLimit": "Ya había llegado a su límite semanal.",
     "neverRolled": "no tuvo ocasión de activarse (no actuó).",
@@ -2242,12 +2321,15 @@
     "conditionBonus": "Su bonus de condición se multiplica ({{mult}}).",
     "noCondition": "Ninguna condición de sus tipos estuvo activa.",
     "charges": "Cargas producidas",
+    "chargeWave": "para la oleada {{n}}",
     "energy": "Energía",
     "healed": "recuperó {{amount}}",
     "exhaustedTip": "Agotado deja de actuar: más Energía (PS) o técnicas de curación lo mantienen activo.",
     "charge": {
       "sleep": "Sueño",
       "paralysis": "Parálisis",
+      "poison": "Veneno",
+      "toxic": "Veneno grave",
       "reroll": "Cambio de salvaje",
       "tip": "{{what}} · {{who}} ({{source}})"
     },
@@ -2351,7 +2433,8 @@
         "mods": "Habilidades y técnicas",
         "burst": "Ráfagas",
         "lastAction": "Última acción",
-        "daily": "Rendimiento diario"
+        "daily": "Rendimiento diario",
+        "rhythm": "Ritmo pomodoro"
       },
       "tip": {
         "base": "Lo que gana cada acción según el Rendimiento del Pokémon, antes de cualquier bonus.",
@@ -2364,7 +2447,8 @@
         "mods": "Efectos de habilidades y técnicas que cambian los puntos. Mira «Habilidad y pasivas» de cada Pokémon.",
         "burst": "Técnicas activables que multiplican los puntos de varias acciones seguidas.",
         "lastAction": "Una habilidad hace que su última acción valga más.",
-        "daily": "Después de {{full}} h de estudio en el día las recompensas bajan, y más aún desde las {{half}} h."
+        "daily": "Después de {{full}} h de estudio en el día las recompensas bajan, y más aún desde las {{half}} h.",
+        "rhythm": "Bonus por completar el descanso y empezar a tiempo la sesión siguiente. Crece con cada ciclo seguido."
       }
     },
     "eventDrops": {
@@ -2537,16 +2621,21 @@
   },
   "damage": {
     "title": "Daño de tu equipo",
-    "howTo": "Toca una ficha y luego un salvaje: ese Pokémon le ataca con todo su daño y el salvaje le contraataca. No se puede deshacer.",
-    "lockNote": "Duerme o paraliza antes al salvaje y no podrá contraatacar. Lanzar una Ball no hace atacar a nadie: quien no asignes no ataca en esta oleada (no recibe contraataque, pero se pierde su daño). Con la preferencia Auto, la primera Ball sí hace atacar a todos.",
+    "howTo": "Cada Pokémon tiene una ficha por tipo de ataque. Toca una ficha y luego un salvaje: ese Pokémon le ataca con el daño de ese tipo y el salvaje le contraataca. Cada ficha es un ataque aparte, con su contraataque. No se puede deshacer.",
+    "lockNote": "Duerme antes al salvaje y no podrá contraatacar (si está paralizado, a veces tampoco). Lanzar una Ball no hace atacar a nadie: quien no asignes no ataca en esta oleada (no recibe contraataque, pero se pierde su daño). Con la preferencia Auto, la primera Ball sí hace atacar a todos.",
     "locked": "Ataques cerrados: ya lanzaste una Ball en esta oleada.",
     "pickWild": "Ahora toca el salvaje al que atacará {{name}}. Es definitivo.",
     "auto": "Auto",
-    "autoTip": "Todos los que faltan atacan con el reparto automático (al azar, más hacia los salvajes con más vida). Cada uno recibe el contraataque del salvaje al que más daño hace. Es definitivo.",
+    "autoTip": "Todas las fichas que faltan atacan, cada una al salvaje en el que hace más daño útil (cuenta la eficacia de su tipo; el daño por debajo del mínimo de vida no cuenta). Cada ficha recibe el contraataque de su salvaje. Es definitivo.",
     "unassigned_one": "{{count}} sin asignar",
     "unassigned_other": "{{count}} sin asignar",
     "allAssigned": "Todo asignado",
-    "tokenLabel": "{{name}}, {{count}} golpes",
+    "tokenLabel": "{{name}}, ficha de {{type}}, {{count}} golpes",
+    "tokenName": "{{name}} · {{type}}",
+    "spreadLine": "{{move}} ×{{count}}: golpea a todos los salvajes (×{{mult}} en cada uno)",
+    "spreadAria_one": "{{count}} golpe a todos",
+    "spreadAria_other": "{{count}} golpes a todos",
+    "spreadLanded": "¡{{move}} de {{name}} golpeó a todos los salvajes!",
     "to": "a {{name}}",
     "toAuto": "reparto automático",
     "notAssigned": "sin asignar",
@@ -2567,9 +2656,9 @@
     "errors": {
       "damage_locked": "El daño de esta oleada ya está fijado.",
       "damage_auto": "Esta oleada reparte el daño sola.",
-      "unknown_token": "Ese Pokémon no hizo daño en esta oleada.",
+      "unknown_token": "Ese Pokémon no hizo daño de ese tipo en esta oleada.",
       "unknown_wave": "Esa oleada no existe.",
-      "already_attacked": "Ese Pokémon ya atacó en esta oleada.",
+      "already_attacked": "Esa ficha ya atacó en esta oleada.",
       "attacker_exhausted": "Está agotado: no puede atacar."
     },
     "toggle": {
@@ -2586,7 +2675,9 @@
       "paralyzed": "paralizado"
     },
     "noCounterAsleep": "El salvaje dormía: no pudo contraatacar.",
-    "noCounterParalyzed": "La parálisis le impidió contraatacar."
+    "noCounterParalyzed": "Paralizado: no pudo contraatacar.",
+    "poisoned": "¡{{wild}} quedó envenenado!",
+    "badlyPoisoned": "¡{{wild}} quedó gravemente envenenado!"
   },
   "mic": {
     "toggle": "Perfil sonoro (micrófono)",
@@ -3442,8 +3533,15 @@
       "capture": {
         "statusMult": {
           "sleep": "Multiplicador de captura con sueño",
-          "paralysis": "Multiplicador de captura con parálisis"
+          "paralysis": "Multiplicador de captura con parálisis",
+          "poison": "Multiplicador de captura con veneno",
+          "toxic": "Multiplicador de captura con veneno grave"
         },
+        "paralysisSkipCounter": "Prob. de que un paralizado no contraataque",
+        "poisonChancePerAttack": "Prob. de envenenar por ataque (sin dato del movimiento)",
+        "spreadMult": "Daño de un golpe a todos en cada salvaje (con 2 o más)",
+        "poisonPerTurn": "PS perdidos por turno con veneno",
+        "toxicPerTurnStep": "PS por turno y paso con veneno grave (n × valor)",
         "captureDamageScale": "Escala del daño de captura",
         "legendaryMinCaptureRate": "Tasa de captura mínima de legendarios",
         "minHpFraction": "Fracción mínima de PS",
@@ -3496,7 +3594,8 @@
           "potion": "Poción: energía que devuelve",
           "super-potion": "Superpoción: energía que devuelve",
           "hyper-potion": "Hiperpoción: energía que devuelve"
-        }
+        },
+        "breakRecoverStepPct": "Recuperación extra por tramo de descanso (10 y 15 min)"
       },
       "actions": {
         "intervalBaseSeconds": "Intervalo de acción: base",
@@ -3510,6 +3609,7 @@
         "techMultSpDefDivisor": "Multiplicador de técnica: divisor de Def. Esp.",
         "techMultMax": "Multiplicador de técnica: máximo",
         "maxActivationChance": "Probabilidad máxima de activación",
+        "spreadChance": "Prob. por acción de que una técnica a todos golpee a todos",
         "defenseFocusMaxBonus": "Enfoque de defensa: bonus máximo",
         "defenseFocusCap": "Enfoque de defensa: tope"
       },
@@ -3609,6 +3709,14 @@
           "minTrainerLevel": "Cápsula Habilidad: nivel de entrenador",
           "unlockGift": "Cápsula Habilidad: de regalo al desbloquearla"
         }
+      },
+      "rhythm": {
+        "stepBonus": "Ritmo pomodoro: bonus por ciclo",
+        "maxSteps": "Ritmo pomodoro: ciclos que suman",
+        "minMinutes": "Ritmo pomodoro: sesión mínima (min)",
+        "breakStartMinutes": "Ritmo pomodoro: minutos para empezar el descanso",
+        "returnMinutes": "Ritmo pomodoro: minutos para volver tras el descanso",
+        "longBreakEvery": "Ritmo pomodoro: descanso largo cada N ciclos"
       }
     },
     "errors": {
@@ -4240,7 +4348,7 @@
     "title": "Energía del equipo",
     "out": "Agotado",
     "nextTarget": "Recibirá el próximo contraataque",
-    "wavesNote": "Atacar a un salvaje es definitivo y el salvaje contraataca a quien le atacó (salvo si está dormido o paralizado). Si falla una Ball, el contraataque va al líder (marcado).",
+    "wavesNote": "Atacar a un salvaje es definitivo y el salvaje contraataca a quien le atacó (salvo si está dormido; paralizado, a veces). Si falla una Ball, el contraataque va al líder (marcado).",
     "sessionNote": "Energía al empezar la sesión. Cada acción gasta un poco, y en las oleadas cada Pokémon recibe el contraataque del salvaje al que ataque."
   },
   "adminJson": {
@@ -4753,5 +4861,13 @@
     "title": "Novedades del juego",
     "label": "Nota de actualización del contenido",
     "gotIt": "Entendido"
+  },
+  "rhythm": {
+    "title": "Ritmo pomodoro ×{{n}}",
+    "startBreak": "Empieza el descanso a tiempo y complétalo: tu próxima sesión dará +{{pct}} de EXP y puntos.",
+    "duringBreak": "Al terminar tendrás {{min}} min para empezar la siguiente sesión y ganar +{{pct}} de EXP y puntos.",
+    "comeBack": "Empieza tu siguiente sesión antes de que se acabe el tiempo: +{{pct}} de EXP y puntos.",
+    "tooShort": "Elige {{min}} min o más para llevarte el +{{pct}} de EXP y puntos.",
+    "missed": "Se acabó el tiempo: la próxima sesión empieza una cadena nueva."
   }
 }

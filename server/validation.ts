@@ -145,7 +145,7 @@ export const gameActionBody = z.discriminatedUnion('type', [
   act('throwBall', { ref, ball }),
   act('applyStatus', { chargeId: id, ref }),
   act('reroll', { chargeId: id, ref }),
-  act('assignDamage', { waveIndex: ref.shape.waveIndex, uid: id, wildIndex: ref.shape.wildIndex }),
+  act('assignDamage', { waveIndex: ref.shape.waveIndex, uid: id, attackType: typeSlug.optional(), wildIndex: ref.shape.wildIndex }),
   act('autoAssignDamage', { waveIndex: ref.shape.waveIndex }),
   act('setAutoDamage', { value: z.boolean() }),
   act('nextWave', {}),
@@ -181,7 +181,7 @@ export const gameActionBody = z.discriminatedUnion('type', [
   act('applyPreset', { id }),
   act('claimMission', { id }),
   act('claimAllMissions', {}),
-  act('startBreak', { minutes: z.number().int().min(1).max(60) }),
+  act('startBreak', { minutes: z.number().int().min(5).max(60) }),
   act('endBreak', {}),
   act('skipBreak', {}),
   act('devAddItems', {
