@@ -343,7 +343,7 @@ export const ENGINE_DEFAULTS = {
     nonLevelEvolutionLevelGap: 15,
   },
   capture: { counter: { immuneHealPct: 0.25, damageMult: 1 } },
-  progression: { maxLevel: 100, studyCandy: { amount: 1, leaderBonus: 1, minMinutes: 25, perDay: 1 } },
+  progression: { maxLevel: 100, studyCandy: { amount: 1, leaderBonus: 1, minMinutes: 25, perDay: 3 } },
   evolution: { candyCost: [0, 25, 100], stage3: { minTrainerLevel: 15 } },
   box: { baseCapacity: 150, perStep: 25, stepLevels: 5, maxCapacity: 400, maxPending: 10 },
   trainer: { expCoef: 100, expExponent: 1.5, expPerMinute: 1, expPerNewSpecies: 60, maxLevel: 50, levelRewards: { dustBase: 0, dustPerLevel: 0, tiers: [] } },

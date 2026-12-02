@@ -27,8 +27,8 @@ function study(state: PlayerState, minutes: number, startedAt = T0, c = ctx, see
 }
 
 describe('partner candies (GDD §12.2)', () => {
-  it('config: 1 candy per team line, leader 2, 25 min, once a day', () => {
-    expect(ctx.config.progression.studyCandy).toEqual({ amount: 1, leaderBonus: 1, minMinutes: 25, perDay: 1 })
+  it('config: 1 candy per team line, leader 2, 25 min, up to 3 times a day', () => {
+    expect(ctx.config.progression.studyCandy).toEqual({ amount: 1, leaderBonus: 1, minMinutes: 25, perDay: 3 })
   })
 
   it('gives the leader line 2 and every other distinct line 1; duplicates of a line count once', () => {
@@ -69,15 +69,19 @@ describe('partner candies (GDD §12.2)', () => {
     expect(long.state.candies.chains[chain('charmander')]).toBe(2)
   })
 
-  it('only the first qualifying session of the day pays; the next day pays again', () => {
+  it('only the first 3 qualifying sessions of the day pay; the next day pays again', () => {
     const a = study(team(), 25)
     const b = study(a.state, 25, T0 + 60 * MIN)
-    expect(b.state.candies.chains[chain('charmander')]).toBe(2)
-    expect(b.events.some((e) => e.type === 'studyCandy')).toBe(false)
-    expect(b.state.days['2026-11-03']?.candySessions).toBe(1)
-    const c = study(b.state, 25, T0 + 24 * 60 * MIN)
-    expect(c.state.candies.chains[chain('charmander')]).toBe(4)
-    expect(c.state.candies.chains[chain('pidgey')]).toBe(2)
+    const c = study(b.state, 25, T0 + 120 * MIN)
+    const d = study(c.state, 25, T0 + 180 * MIN)
+    expect(c.state.candies.chains[chain('charmander')]).toBe(6)
+    expect(c.state.days['2026-11-03']?.candySessions).toBe(3)
+    expect(d.events.some((e) => e.type === 'studyCandy')).toBe(false)
+    expect(d.state.candies.chains[chain('charmander')]).toBe(6)
+    expect(d.state.days['2026-11-03']?.candySessions).toBe(3)
+    const e = study(d.state, 25, T0 + 24 * 60 * MIN)
+    expect(e.state.candies.chains[chain('charmander')]).toBe(8)
+    expect(e.state.candies.chains[chain('pidgey')]).toBe(4)
   })
 
   it('perDay is configurable: with 2, the second session pays and the third does not', () => {

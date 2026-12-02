@@ -29,6 +29,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.18.2',
+    date: '2026-12-01',
+    title: { es: 'Caramelos de compañero hasta 3 veces al día', en: 'Partner candies up to 3 times a day' },
+    items: [
+      {
+        kind: 'improved',
+        text: {
+          es: 'Los caramelos de compañero ahora se cobran en tus 3 primeras sesiones del día de 25 min o más (antes solo en la primera). Cada una da caramelos a todas las líneas de tu equipo, con uno más para el líder.',
+          en: 'Partner candies are now paid in your first 3 sessions of the day of 25 min or more (before, only the first). Each one gives candies to every line on your team, with one extra for the leader.',
+        },
+      },
+    ],
+  },
+  {
     version: '0.18.1',
     date: '2026-11-23',
     title: { es: 'Tamaños de Pokémon más fieles y menú lateral ocultable', en: 'More faithful Pokémon sizes and a hideable side menu' },

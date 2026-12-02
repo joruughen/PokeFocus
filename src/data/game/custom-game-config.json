@@ -292,7 +292,7 @@
       "amount": 1,
       "leaderBonus": 1,
       "minMinutes": 25,
-      "perDay": 1
+      "perDay": 3
     },
     "levelCaps": [
       {
